@@ -366,8 +366,8 @@ class MapHostApiTest {
         val png = byteArrayOf(1, 2, 3)
         answer = { _, result -> result.success(png) }
 
-        assertSame(png, value<ByteArray?> { api.mapTakeSnapshot(100L, null, it) })
-        assertEquals(listOf<Any?>(100L, null), calls.single().arguments)
+        assertSame(png, value<ByteArray?> { api.mapTakeSnapshot(100L, null, true, false, it) })
+        assertEquals(listOf<Any?>(100L, null, true, false), calls.single().arguments)
     }
 
     @Test
