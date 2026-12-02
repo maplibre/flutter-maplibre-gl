@@ -81,6 +81,9 @@ class _FfiSpikePageState extends State<FfiSpikePage> {
       children: [
         MapLibreMap(
           styleString: MapLibreStyles.demo,
+          // The spike has no sources or layers yet, which the annotation
+          // managers need.
+          annotationOrder: const [],
           initialCameraPosition: const CameraPosition(
             target: LatLng(45.07, 7.68),
             zoom: 3,
