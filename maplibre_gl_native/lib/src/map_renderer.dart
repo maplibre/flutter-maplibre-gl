@@ -1,0 +1,234 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:maplibre_gl_native/src/android/android_surface.dart';
+import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
+
+/// Who decides when the map renders a frame.
+enum FramePacing {
+  /// The library, at each display refresh after the map changed
+  /// (`RenderSessionHandle.setFramePacing`, through `AChoreographer` on
+  /// Android). Dart only drains the results.
+  library,
+
+  /// Dart: it demands the next frame each time one finished, and the demand
+  /// waits for a newer map update. Every frame takes a turn on the UI
+  /// isolate.
+  dartDemand,
+}
+
+/// The OpenGL ES device every map renders with, for the life of the process.
+/// OpenGL ES runs on every device Flutter supports; Vulkan 1.1 drivers are
+/// missing or unreliable on many older ones.
+final GpuDeviceHandle _device = GpuDeviceHandle.create(
+  options: GpuDeviceOptions(backend: RenderBackend.openGl),
+);
+
+/// Frame counters of one map, for the pacing comparison.
+final class FrameStats {
+  int rendered = 0;
+  int skipped = 0;
+  final _watch = Stopwatch()..start();
+  Duration? _last;
+  final List<int> intervalsUs = [];
+
+  void _onRendered() {
+    rendered++;
+    final now = _watch.elapsed;
+    if (_last case final last?) intervalsUs.add((now - last).inMicroseconds);
+    _last = now;
+  }
+
+  void reset() {
+    rendered = 0;
+    skipped = 0;
+    intervalsUs.clear();
+    _last = null;
+    _watch.reset();
+  }
+
+  /// Frames per second over the time since [reset].
+  double get fps => rendered / (_watch.elapsedMicroseconds / 1e6);
+
+  /// Share of intervals above [budgetMs], a dropped frame at 60 Hz.
+  double jankShare({double budgetMs = 1000 / 60 * 1.5}) {
+    if (intervalsUs.isEmpty) return 0;
+    final slow = intervalsUs.where((us) => us / 1000 > budgetMs).length;
+    return slow / intervalsUs.length;
+  }
+
+  @override
+  String toString() {
+    final sorted = [...intervalsUs]..sort();
+    String p(double q) => sorted.isEmpty
+        ? '-'
+        : (sorted[((sorted.length - 1) * q).round()] / 1000).toStringAsFixed(1);
+    return 'frames=$rendered fps=${fps.toStringAsFixed(1)} '
+        'jank=${(jankShare() * 100).toStringAsFixed(1)}% '
+        'interval p50=${p(.5)}ms p95=${p(.95)}ms p99=${p(.99)}ms';
+  }
+}
+
+/// One map: its runtime, its render session on a SurfaceProducer texture,
+/// and the frame loop.
+final class MapRenderer {
+  MapRenderer._(
+    this.runtime,
+    this.map,
+    this._texture,
+    this._extent,
+    this.pacing,
+  );
+
+  final RuntimeHandle runtime;
+  final MapHandle map;
+  final AndroidSurfaceTexture _texture;
+  final FramePacing pacing;
+  LogicalExtent _extent;
+  late RenderSessionHandle _session;
+
+  final stats = FrameStats();
+
+  /// Runtime events of this map, on the UI isolate.
+  void Function(RuntimeEvent event)? onEvent;
+
+  int get textureId => _texture.textureId;
+  LogicalExtent get extent => _extent;
+
+  var _disposed = false;
+  int? _pendingToken;
+  var _nextToken = 1;
+
+  static Future<MapRenderer> create({
+    required LogicalExtent extent,
+    required FramePacing pacing,
+    Future<void> Function(MapHandle map)? setUp,
+  }) async {
+    initializeAndroid();
+    final (width, height) = _physical(extent);
+    final texture = AndroidSurfaceTexture(width, height);
+    MapRenderer? renderer;
+    final early = <RuntimeEvent>[];
+    final runtime = RuntimeHandle.create();
+    await runtime.setEventHandler(
+      RuntimeEventHandler(
+        callback: (events) {
+          final r = renderer;
+          if (r == null) {
+            early.addAll(events);
+          } else {
+            events.forEach(r._onEvent);
+          }
+        },
+      ),
+    );
+    final map = runtime.createMap(MapOptions(initialExtent: extent));
+    await Future.wait([map.ready, ?setUp?.call(map)]);
+    renderer = MapRenderer._(runtime, map, texture, extent, pacing);
+    await renderer._attach();
+    // Delivered after the caller had a chance to set onEvent.
+    scheduleMicrotask(() => early.forEach(renderer!._onEvent));
+    return renderer;
+  }
+
+  void _onEvent(RuntimeEvent event) {
+    if (!_disposed) onEvent?.call(event);
+  }
+
+  Future<void> _attach() async {
+    _session = _texture.withWindow(
+      (window) => map.attach(
+        _windowTarget(_extent, window),
+        RenderSessionAttachOptions(
+          driver: RenderDriverKind.coreWorker,
+          frameWake: Wake(callback: _drainFrames),
+        ),
+        device: _device,
+      ),
+    );
+    await _session.ready;
+    switch (pacing) {
+      case FramePacing.library:
+        // Must run on a thread with an ALooper: the UI thread is Android's
+        // main thread while Flutter merges the UI and platform threads.
+        _session.setFramePacing(options: const FramePacingOptions());
+      case FramePacing.dartDemand:
+        _demandFrame();
+    }
+  }
+
+  static RenderTarget _windowTarget(
+    LogicalExtent extent,
+    NativePointer window,
+  ) => RenderTarget.androidWindow(
+    AndroidWindowTarget(
+      logicalSize: LogicalSize(width: extent.width, height: extent.height),
+      window: window,
+    ),
+  );
+
+  static (int, int) _physical(LogicalExtent extent) => (
+    (extent.width * extent.scaleFactor).round().clamp(1, 16384),
+    (extent.height * extent.scaleFactor).round().clamp(1, 16384),
+  );
+
+  void _demandFrame() {
+    if (_disposed || _pendingToken != null) return;
+    final token = _nextToken++;
+    _pendingToken = token;
+    _session.demandFrame(
+      FrameDemand(flags: FrameDemandFlag.waitForUpdate, token: token),
+    );
+  }
+
+  void _drainFrames() {
+    if (_disposed) return;
+    var demandAgain = false;
+    for (final result in _session.drainFrameResults()) {
+      if (result.disposition == RenderResult.rendered) {
+        stats._onRendered();
+      } else {
+        stats.skipped++;
+      }
+      if (pacing == FramePacing.dartDemand && result.token == _pendingToken) {
+        _pendingToken = null;
+        demandAgain = true;
+        if (result.disposition == RenderResult.targetNotReady) {
+          demandAgain = false;
+          Timer(const Duration(milliseconds: 16), _demandFrame);
+        }
+      }
+    }
+    if (demandAgain) _demandFrame();
+  }
+
+  /// Sizes the texture and the session. A new Surface moves the session.
+  Future<void> resize(LogicalExtent extent) async {
+    if (_disposed || extent == _extent) return;
+    _extent = extent;
+    final (width, height) = _physical(extent);
+    if (_texture.resize(width, height)) {
+      await _texture.withWindow(
+        (window) => _session.setTarget(_windowTarget(extent, window)),
+      );
+    } else {
+      await _session.resize(extent);
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    try {
+      if (pacing == FramePacing.library) _session.setFramePacing();
+      // Unlike abandon(), release() detaches off the UI thread.
+      await _session.release();
+      await map.release();
+      await runtime.release();
+    } on Object catch (error) {
+      debugPrint('maplibre_gl_native: dispose failed: $error');
+    } finally {
+      _texture.dispose();
+    }
+  }
+}
