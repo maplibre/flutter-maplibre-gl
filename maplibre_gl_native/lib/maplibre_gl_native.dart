@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_gl_native/src/ffi_map_platform.dart';
+import 'package:maplibre_gl_native/src/global/ffi_global_platform.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 
@@ -29,5 +30,8 @@ abstract final class MapLibreGlNative {
   static void use({FramePacing pacing = FramePacing.dartDemand}) {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     MapLibrePlatform.createInstance = () => FfiMapPlatform(pacing);
+    // Offline regions, the cache and the HTTP headers, on the same database
+    // file as MapLibre Android.
+    MapLibreGlobalPlatform.instance = FfiGlobalPlatform();
   }
 }
