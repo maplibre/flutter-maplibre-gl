@@ -10,6 +10,7 @@ import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/features/feature_api.dart';
 import 'package:maplibre_gl_native/src/map_gestures.dart';
 import 'package:maplibre_gl_native/src/map_host.dart';
+import 'package:maplibre_gl_native/src/frame_pacing.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
 import 'package:maplibre_gl_native/src/ornaments/ornaments.dart';
 import 'package:maplibre_gl_native/src/style/style_api.dart';
