@@ -25,7 +25,18 @@ engine calls MapLibre Native directly from Dart, and the map is a Flutter
 - There is no platform view to compose with your widgets.
 - The same path can later bring the map to desktop.
 
-<!-- TODO: performance numbers, FFI engine against the SDK engine, go here once measured. -->
+Measured on an Android emulator, so these are ratios rather than device numbers
+(median of 5 runs; details in `maplibre_gl_example/tool/bench/RESULTS.md`):
+
+| Scenario | SDK engine | FFI engine |
+| --- | --- | --- |
+| `queryRenderedFeatures` over the whole view, p50 | 39 ms | 0.7 ms |
+| `queryRenderedFeatures` at a point, p50 | 0.28 ms | 0.16 ms |
+| 20,000 point GeoJSON, from the call to the map idle | 122 ms | 84 ms |
+| Peak memory while loading those points | 581 MB | 453 MB |
+
+<!-- Camera and live update numbers wait for a run where both engines draw the
+same labels: on this emulator the FFI engine draws no text (mln-rs#1347). -->
 
 ## Turn it on
 
