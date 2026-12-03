@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
@@ -140,15 +141,27 @@ abstract final class CameraCodec {
     };
   }
 
-  /// The cubic Bezier of an `easeCamera` interpolation. Android and iOS use
-  /// MapLibre Native's own ease out for every curve but linear; see
-  /// [CameraAnimationInterpolation].
-  static mln.UnitBezier? easing(CameraAnimationInterpolation? interpolation) =>
-      switch (interpolation) {
-        CameraAnimationInterpolation.linear => const mln.UnitBezier(
-          x2: 1,
-          y2: 1,
-        ),
-        _ => null,
-      };
+  /// The cubic Bezier of an `easeCamera` interpolation, as each platform's
+  /// SDK eases (see [CameraAnimationInterpolation]): Android eases along
+  /// MapLibre Native's ease out for every curve but linear, and iOS along the
+  /// curves that start at (0, 0). Null is MapLibre Native's own ease out.
+  static mln.UnitBezier? easing(
+    CameraAnimationInterpolation? interpolation, {
+    TargetPlatform? platform,
+  }) {
+    final ios = (platform ?? defaultTargetPlatform) == TargetPlatform.iOS;
+    return switch (interpolation) {
+      CameraAnimationInterpolation.linear => const mln.UnitBezier(
+        x2: 1,
+        y2: 1,
+      ),
+      CameraAnimationInterpolation.easeOut when ios => const mln.UnitBezier(
+        x2: 0.58,
+        y2: 1,
+      ),
+      CameraAnimationInterpolation.fastOutLinearIn when ios =>
+        const mln.UnitBezier(x2: 0.4),
+      _ => null,
+    };
+  }
 }

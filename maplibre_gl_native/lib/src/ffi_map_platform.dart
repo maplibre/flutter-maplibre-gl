@@ -601,6 +601,50 @@ class FfiMapPlatform extends MapLibrePlatform
     return _projectionOf().metersPerPixelAtLatitude(latitude);
   }
 
+  // Rendering and settings ---------------------------------------------------
+
+  /// Stops rendering; the map keeps its last frame on screen.
+  @override
+  Future<void> pauseMap() async => (await _ready.future).paused = true;
+
+  @override
+  Future<void> resumeMap() async => (await _ready.future).paused = false;
+
+  @override
+  Future<void> setMaximumFps(int fps) async {
+    (await _ready.future).maximumFps = fps;
+  }
+
+  /// MapLibre has no telemetry, as on Android: it always reads back off.
+  @override
+  Future<void> setTelemetryEnabled(bool enabled) async {}
+
+  @override
+  Future<bool> getTelemetryEnabled() async => false;
+
+  /// Takes the network back after `setOffline(true)`, as Android does.
+  @override
+  Future<void> forceOnlineMode() async =>
+      mln.setNetworkStatus(mln.NetworkStatus.online);
+
+  /// Sets the camera padding that moves the map's center, as the SDKs do.
+  @override
+  Future<void> updateContentInsets(EdgeInsets insets, bool animated) async {
+    final renderer = await _ready.future;
+    final padding = mln.EdgeInsets(
+      top: insets.top,
+      left: insets.left,
+      bottom: insets.bottom,
+      right: insets.right,
+    );
+    await renderer.map.updateCamera(
+      mln.CameraUpdate(
+        mode: animated ? mln.CameraUpdateMode.ease : mln.CameraUpdateMode.jump,
+        camera: mln.CameraOptions(padding: padding),
+      ),
+    );
+  }
+
   // Lifecycle ----------------------------------------------------------------
 
   @override

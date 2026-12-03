@@ -103,6 +103,20 @@ final class MapRenderer {
   LogicalExtent get extent => _extent;
 
   var _disposed = false;
+
+  /// Whether the map stops rendering (`pauseMap`): it keeps its last frame on
+  /// screen and renders the latest state on resume.
+  bool get paused => _paused;
+  var _paused = false;
+  set paused(bool paused) {
+    if (paused == _paused) return;
+    _paused = paused;
+    if (!paused) _demandFrame();
+  }
+
+  /// The most frames per second (`setMaximumFps`), or null for the display's
+  /// refresh rate. Only the Dart demand loop honors it.
+  int? maximumFps;
   int? _pendingToken;
   var _nextToken = 1;
 
@@ -179,12 +193,20 @@ final class MapRenderer {
   /// changes, so during an animation an uncapped loop renders far more frames
   /// than the display shows, and Flutter drops all but the newest.
   void _demandFrame() {
-    if (_disposed || _asleep || _pendingToken != null || _capTimer != null) {
+    if (_disposed ||
+        _asleep ||
+        _paused ||
+        _pendingToken != null ||
+        _capTimer != null) {
       return;
     }
     final now = _clock.elapsed;
     // A little early, so timer jitter doesn't push every frame past a vsync.
-    final minimum = _refreshInterval * 0.9;
+    var minimum = _refreshInterval * 0.9;
+    if (maximumFps case final fps? when fps > 0) {
+      final capped = Duration(microseconds: (1e6 / fps * 0.9).round());
+      if (capped > minimum) minimum = capped;
+    }
     if (_lastDemandAt case final last? when now - last < minimum) {
       _capTimer = Timer(minimum - (now - last), () {
         _capTimer = null;
