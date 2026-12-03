@@ -14,3 +14,4 @@ feels slow.
 - [Feature State](feature-state.md): restyle single features without touching the source
 - [User Location](user-location.md): show the puck, or drive it from your own fixes
 - [Startup & Performance](performance.md): pre-warming, pausing off-screen maps, large data
+- [Experimental FFI Engine](ffi-engine.md): try the new Android and iOS engine with one line
