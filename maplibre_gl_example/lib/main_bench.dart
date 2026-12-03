@@ -202,8 +202,7 @@ class _BenchShellState extends State<BenchShell> {
     }
   }
 
-  static FrameStats? get _ffiStats =>
-      FfiMapPlatform.live.lastOrNull?.renderer?.stats;
+  static FrameStats? get _ffiStats => MapLibreGlNative.frameStats;
 
   static void _resetFfiStats() => _ffiStats?.reset();
 
