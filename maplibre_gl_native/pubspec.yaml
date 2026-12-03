@@ -36,4 +36,5 @@ flutter:
         sharedDarwinSource: true
       macos:
         pluginClass: MapLibreGlNativePlugin
+        dartPluginClass: MapLibreGlNative
         sharedDarwinSource: true

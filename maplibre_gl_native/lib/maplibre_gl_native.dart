@@ -35,4 +35,8 @@ abstract final class MapLibreGlNative {
     // file as MapLibre Android and iOS.
     MapLibreGlobalPlatform.instance = FfiGlobalPlatform();
   }
+
+  /// Called by Flutter at startup on macOS, where maplibre_gl has no other
+  /// engine, so an app there needs no call to [use].
+  static void registerWith() => use();
 }

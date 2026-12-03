@@ -49,7 +49,8 @@ back to the SDK engine.
 | Web | Unchanged: MapLibre GL JS |
 | Windows, Linux | Not supported yet |
 
-On the other platforms the call does nothing, so it is safe in shared code.
+On macOS the engine turns on by itself, since there is no other. On the other
+platforms the call does nothing, so it is safe in shared code.
 
 ## Requirements
 

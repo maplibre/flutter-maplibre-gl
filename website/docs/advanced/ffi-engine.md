@@ -78,7 +78,8 @@ cache and HTTP header functions. To go back, remove the line.
 | Windows, Linux | Not supported yet |
 
 On the other platforms the call does nothing, so it is safe in code shared by
-every platform. On macOS there is no SDK engine, so a macOS app needs the call.
+every platform. On macOS there is no SDK engine, so this one turns on by itself:
+adding the package is enough.
 
 ### Requirements
 
