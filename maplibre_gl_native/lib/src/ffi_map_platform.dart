@@ -81,7 +81,10 @@ class FfiMapPlatform extends MapLibrePlatform
 
   @override
   Future<void> initPlatform(int id) async {
-    await _ready.future;
+    final renderer = await _ready.future;
+    // maplibre_gl's controller listens from here on, so the events kept since
+    // the map was created, a style loaded from the cache included, reach it.
+    renderer.start();
   }
 
   @override

@@ -151,13 +151,31 @@ final class MapRenderer {
     await Future.wait([map.ready, ?setUp?.call(map)]);
     renderer = MapRenderer._(runtime, map, target, extent, pacing);
     await renderer._attach();
-    // Delivered after the caller had a chance to set onEvent.
-    scheduleMicrotask(() => early.forEach(renderer!._onEvent));
+    // Kept, with the events of the attach, until the caller is ready.
+    renderer._pending!.insertAll(0, early);
     return renderer;
   }
 
+  /// Events that arrived before [start]: a style that loads from the cache
+  /// can be loaded before the caller set [onEvent].
+  List<RuntimeEvent>? _pending = [];
+
+  /// Delivers the events kept so far to [onEvent], and every later one as it
+  /// arrives. Call it once [onEvent] is set.
+  void start() {
+    final pending = _pending;
+    _pending = null;
+    if (_disposed || pending == null) return;
+    pending.forEach(_onEvent);
+  }
+
   void _onEvent(RuntimeEvent event) {
-    if (!_disposed) onEvent?.call(event);
+    if (_disposed) return;
+    if (_pending case final pending?) {
+      pending.add(event);
+      return;
+    }
+    onEvent?.call(event);
   }
 
   Future<void> _attach() async {
