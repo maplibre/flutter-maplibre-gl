@@ -293,6 +293,66 @@ class PgLatLng {
   }
 }
 
+/// The pixels of the map view as it is: [width] by [height] physical pixels,
+/// RGBA, four bytes each, rows top to bottom.
+class PgViewPixels {
+  PgViewPixels({
+    required this.pixels,
+    required this.width,
+    required this.height,
+  });
+
+  Uint8List pixels;
+
+  int width;
+
+  int height;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      pixels,
+      width,
+      height,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PgViewPixels decode(Object result) {
+    result as List<Object?>;
+    return PgViewPixels(
+      pixels: result[0]! as Uint8List,
+      width: result[1]! as int,
+      height: result[2]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PgViewPixels || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(pixels, other.pixels) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PgViewPixels(pixels: $pixels, width: $width, height: $height)';
+  }
+}
+
 /// A rectangle of latitudes and longitudes, given by two of its corners.
 class PgLatLngBounds {
   PgLatLngBounds({
@@ -2188,86 +2248,89 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PgLatLng) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PgLatLngBounds) {
+    } else if (value is PgViewPixels) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is PgLatLngQuad) {
+    } else if (value is PgLatLngBounds) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is PgScreenPoint) {
+    } else if (value is PgLatLngQuad) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is PgEdgeInsets) {
+    } else if (value is PgScreenPoint) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraPosition) {
+    } else if (value is PgEdgeInsets) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewCameraPosition) {
+    } else if (value is PgCameraPosition) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewLatLng) {
+    } else if (value is PgCameraUpdateNewCameraPosition) {
       buffer.putUint8(145);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewLatLngBounds) {
+    } else if (value is PgCameraUpdateNewLatLng) {
       buffer.putUint8(146);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateNewLatLngZoom) {
+    } else if (value is PgCameraUpdateNewLatLngBounds) {
       buffer.putUint8(147);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateScrollBy) {
+    } else if (value is PgCameraUpdateNewLatLngZoom) {
       buffer.putUint8(148);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomBy) {
+    } else if (value is PgCameraUpdateScrollBy) {
       buffer.putUint8(149);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomIn) {
+    } else if (value is PgCameraUpdateZoomBy) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomOut) {
+    } else if (value is PgCameraUpdateZoomIn) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateZoomTo) {
+    } else if (value is PgCameraUpdateZoomOut) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateBearingTo) {
+    } else if (value is PgCameraUpdateZoomTo) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraUpdateTiltTo) {
+    } else if (value is PgCameraUpdateBearingTo) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is PgCameraTargetBounds) {
+    } else if (value is PgCameraUpdateTiltTo) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is PgMinMaxZoomPreference) {
+    } else if (value is PgCameraTargetBounds) {
       buffer.putUint8(156);
       writeValue(buffer, value.encode());
-    } else if (value is PgMyLocationStyle) {
+    } else if (value is PgMinMaxZoomPreference) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is PgLocationEngineProperties) {
+    } else if (value is PgMyLocationStyle) {
       buffer.putUint8(158);
       writeValue(buffer, value.encode());
-    } else if (value is PgMapOptions) {
+    } else if (value is PgLocationEngineProperties) {
       buffer.putUint8(159);
       writeValue(buffer, value.encode());
-    } else if (value is PgCreationParams) {
+    } else if (value is PgMapOptions) {
       buffer.putUint8(160);
       writeValue(buffer, value.encode());
-    } else if (value is PgManualLocationUpdate) {
+    } else if (value is PgCreationParams) {
       buffer.putUint8(161);
       writeValue(buffer, value.encode());
-    } else if (value is PgUserHeading) {
+    } else if (value is PgManualLocationUpdate) {
       buffer.putUint8(162);
       writeValue(buffer, value.encode());
-    } else if (value is PgUserLocation) {
+    } else if (value is PgUserHeading) {
       buffer.putUint8(163);
       writeValue(buffer, value.encode());
-    } else if (value is PgFeatureTap) {
+    } else if (value is PgUserLocation) {
       buffer.putUint8(164);
       writeValue(buffer, value.encode());
-    } else if (value is PgFeatureDrag) {
+    } else if (value is PgFeatureTap) {
       buffer.putUint8(165);
+      writeValue(buffer, value.encode());
+    } else if (value is PgFeatureDrag) {
+      buffer.putUint8(166);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2308,58 +2371,60 @@ class _PigeonCodec extends StandardMessageCodec {
       case 138:
         return PgLatLng.decode(readValue(buffer)!);
       case 139:
-        return PgLatLngBounds.decode(readValue(buffer)!);
+        return PgViewPixels.decode(readValue(buffer)!);
       case 140:
-        return PgLatLngQuad.decode(readValue(buffer)!);
+        return PgLatLngBounds.decode(readValue(buffer)!);
       case 141:
-        return PgScreenPoint.decode(readValue(buffer)!);
+        return PgLatLngQuad.decode(readValue(buffer)!);
       case 142:
-        return PgEdgeInsets.decode(readValue(buffer)!);
+        return PgScreenPoint.decode(readValue(buffer)!);
       case 143:
-        return PgCameraPosition.decode(readValue(buffer)!);
+        return PgEdgeInsets.decode(readValue(buffer)!);
       case 144:
-        return PgCameraUpdateNewCameraPosition.decode(readValue(buffer)!);
+        return PgCameraPosition.decode(readValue(buffer)!);
       case 145:
-        return PgCameraUpdateNewLatLng.decode(readValue(buffer)!);
+        return PgCameraUpdateNewCameraPosition.decode(readValue(buffer)!);
       case 146:
-        return PgCameraUpdateNewLatLngBounds.decode(readValue(buffer)!);
+        return PgCameraUpdateNewLatLng.decode(readValue(buffer)!);
       case 147:
-        return PgCameraUpdateNewLatLngZoom.decode(readValue(buffer)!);
+        return PgCameraUpdateNewLatLngBounds.decode(readValue(buffer)!);
       case 148:
-        return PgCameraUpdateScrollBy.decode(readValue(buffer)!);
+        return PgCameraUpdateNewLatLngZoom.decode(readValue(buffer)!);
       case 149:
-        return PgCameraUpdateZoomBy.decode(readValue(buffer)!);
+        return PgCameraUpdateScrollBy.decode(readValue(buffer)!);
       case 150:
-        return PgCameraUpdateZoomIn.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomBy.decode(readValue(buffer)!);
       case 151:
-        return PgCameraUpdateZoomOut.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomIn.decode(readValue(buffer)!);
       case 152:
-        return PgCameraUpdateZoomTo.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomOut.decode(readValue(buffer)!);
       case 153:
-        return PgCameraUpdateBearingTo.decode(readValue(buffer)!);
+        return PgCameraUpdateZoomTo.decode(readValue(buffer)!);
       case 154:
-        return PgCameraUpdateTiltTo.decode(readValue(buffer)!);
+        return PgCameraUpdateBearingTo.decode(readValue(buffer)!);
       case 155:
-        return PgCameraTargetBounds.decode(readValue(buffer)!);
+        return PgCameraUpdateTiltTo.decode(readValue(buffer)!);
       case 156:
-        return PgMinMaxZoomPreference.decode(readValue(buffer)!);
+        return PgCameraTargetBounds.decode(readValue(buffer)!);
       case 157:
-        return PgMyLocationStyle.decode(readValue(buffer)!);
+        return PgMinMaxZoomPreference.decode(readValue(buffer)!);
       case 158:
-        return PgLocationEngineProperties.decode(readValue(buffer)!);
+        return PgMyLocationStyle.decode(readValue(buffer)!);
       case 159:
-        return PgMapOptions.decode(readValue(buffer)!);
+        return PgLocationEngineProperties.decode(readValue(buffer)!);
       case 160:
-        return PgCreationParams.decode(readValue(buffer)!);
+        return PgMapOptions.decode(readValue(buffer)!);
       case 161:
-        return PgManualLocationUpdate.decode(readValue(buffer)!);
+        return PgCreationParams.decode(readValue(buffer)!);
       case 162:
-        return PgUserHeading.decode(readValue(buffer)!);
+        return PgManualLocationUpdate.decode(readValue(buffer)!);
       case 163:
-        return PgUserLocation.decode(readValue(buffer)!);
+        return PgUserHeading.decode(readValue(buffer)!);
       case 164:
-        return PgFeatureTap.decode(readValue(buffer)!);
+        return PgUserLocation.decode(readValue(buffer)!);
       case 165:
+        return PgFeatureTap.decode(readValue(buffer)!);
+      case 166:
         return PgFeatureDrag.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -4727,6 +4792,30 @@ class MapLibreMapHostApi {
       isNullValid: true,
     );
     return pigeonVar_replyValue as Uint8List?;
+  }
+
+  /// Answers with the pixels the map view shows right now, read back from
+  /// the live view rather than rendered again: `MapLibreMap.snapshot` on
+  /// Android, the view hierarchy drawn into a bitmap on iOS. A freeze-frame
+  /// to paint in the map's place while something covers it. Web answers
+  /// with an error.
+  Future<PgViewPixels?> mapReadViewPixels() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.mapReadViewPixels$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as PgViewPixels?;
   }
 
   /// Answers with the ids of the layers of the style, in the order of the

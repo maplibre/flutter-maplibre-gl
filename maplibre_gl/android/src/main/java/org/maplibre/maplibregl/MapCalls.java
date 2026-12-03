@@ -68,6 +68,8 @@ public interface MapCalls {
 
   void mapClearAmbientCache(MethodChannel.Result result);
 
+  void mapReadViewPixels(MethodChannel.Result result);
+
   void mapTakeSnapshot(@Nullable Long width, @Nullable Long height, MethodChannel.Result result);
 
   // Camera

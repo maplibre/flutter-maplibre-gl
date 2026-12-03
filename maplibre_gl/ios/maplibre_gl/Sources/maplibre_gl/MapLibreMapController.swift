@@ -618,6 +618,51 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         result(MapLibreCustomHeaders.getCustomHeaders())
     }
 
+    /// The pixels the map view shows now: the view hierarchy drawn into a
+    /// bitmap at the screen's scale, with no new render asked of the map.
+    /// RGBA, premultiplied alpha, rows top to bottom, as the Dart side decodes.
+    func mapReadViewPixels(result: @escaping FlutterResult) {
+        let bounds = mapView.bounds
+        let scale = mapView.window?.screen.scale ?? UIScreen.main.scale
+        let width = Int(bounds.width * scale)
+        let height = Int(bounds.height * scale)
+        guard width > 0, height > 0 else {
+            result(FlutterError(code: "VIEW_NOT_LAID_OUT", message: "The map view has no size yet", details: nil))
+            return
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        let image = UIGraphicsImageRenderer(bounds: bounds, format: format).image { _ in
+            mapView.drawHierarchy(in: bounds, afterScreenUpdates: false)
+        }
+        guard let cgImage = image.cgImage else {
+            result(FlutterError(code: "SNAPSHOT_ERROR", message: "Could not read the map view", details: nil))
+            return
+        }
+        var pixels = Data(count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let base = buffer.baseAddress,
+                  let context = CGContext(
+                      data: base,
+                      width: width,
+                      height: height,
+                      bitsPerComponent: 8,
+                      bytesPerRow: width * 4,
+                      space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  )
+            else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else {
+            result(FlutterError(code: "SNAPSHOT_ERROR", message: "Could not copy the map view's pixels", details: nil))
+            return
+        }
+        result(PgViewPixels(pixels: FlutterStandardTypedData(bytes: pixels), width: Int64(width), height: Int64(height)))
+    }
+
     func mapTakeSnapshot(width: Int64?, height: Int64?, result: @escaping FlutterResult) {
         // styleURL is set before the style loads, so check the style, as
         // Android does.

@@ -475,6 +475,128 @@ void main() {
     expect(bytes.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
   });
 
+  // Skipped on web: readViewPixels reads the native view's pixels and web has
+  // no native view; it answers with an error there.
+  testWidgets("readViewPixels answers the view's pixels, the right way up", (
+    tester,
+  ) async {
+    if (testPlatform == TestPlatform.web) return;
+    // Four quadrants in four colours, so the pixels read back prove more than
+    // "not black": every colour has three distinct channel values, so a BGRA
+    // or ARGB read fails; a different colour in each corner, so a vertical or
+    // horizontal flip or a rotation fails; and the bottom-right quadrant is
+    // left to the background layer, so the fills must end where they should.
+    // The camera sits on the equator and the prime meridian with north up, so
+    // the quadrants of the globe are the quadrants of the view.
+    const northWest = [0xE0, 0x80, 0x20]; // fill, top left
+    const northEast = [0x20, 0xA0, 0x40]; // fill, top right
+    const southWest = [0x20, 0x60, 0xC0]; // fill, bottom left
+    const southEast = [0xC0, 0x20, 0x80]; // background, bottom right
+    Map<String, Object> quadrant(String id, List<int> rgb) => {
+      'id': id,
+      'type': 'fill',
+      'source': 'quadrants',
+      'filter': [
+        '==',
+        ['get', 'id'],
+        id,
+      ],
+      'paint': {
+        'fill-color':
+            '#${rgb.map((c) => c.toRadixString(16).padLeft(2, '0')).join()}',
+        'fill-antialias': false,
+      },
+    };
+    Map<String, Object> polygon(
+      String id,
+      double lng0,
+      double lat0,
+      double lng1,
+      double lat1,
+    ) => {
+      'type': 'Feature',
+      'properties': {'id': id},
+      'geometry': {
+        'type': 'Polygon',
+        'coordinates': [
+          [
+            [lng0, lat0],
+            [lng1, lat0],
+            [lng1, lat1],
+            [lng0, lat1],
+            [lng0, lat0],
+          ],
+        ],
+      },
+    };
+    final controller = await pumpMap(
+      tester,
+      // Not square, so a swapped width and height would show.
+      size: const Size(300, 200),
+      styleString: jsonEncode({
+        'version': 8,
+        'sources': {
+          'quadrants': {
+            'type': 'geojson',
+            'data': {
+              'type': 'FeatureCollection',
+              'features': [
+                polygon('nw', -180, 0, 0, 85),
+                polygon('ne', 0, 0, 180, 85),
+                polygon('sw', -180, -85, 0, 0),
+              ],
+            },
+          },
+        },
+        'layers': [
+          {
+            'id': 'bg',
+            'type': 'background',
+            'paint': {'background-color': '#c02080'},
+          },
+          quadrant('nw', northWest),
+          quadrant('ne', northEast),
+          quadrant('sw', southWest),
+        ],
+      }),
+    );
+    await pumpFor(tester, const Duration(milliseconds: 500));
+    final ratio = tester.view.devicePixelRatio;
+
+    final pixels = await pumpUntil(
+      tester,
+      controller.readViewPixels(),
+      'readViewPixels',
+    );
+    expect(pixels.width, closeTo(300 * ratio, ratio), reason: '$pixels');
+    expect(pixels.height, closeTo(200 * ratio, ratio), reason: '$pixels');
+    expect(pixels.pixels.length, pixels.width * pixels.height * 4);
+
+    // The pixel at a fraction of the width and height, as [r, g, b, a].
+    List<int> at(double x, double y) {
+      final index =
+          (pixels.height * y).floor() * pixels.width +
+          (pixels.width * x).floor();
+      return pixels.pixels.sublist(index * 4, index * 4 + 4);
+    }
+
+    void expectColour(List<int> rgba, List<int> rgb, String where) {
+      for (var channel = 0; channel < 3; channel++) {
+        expect(
+          rgba[channel],
+          closeTo(rgb[channel], 8),
+          reason: '$where: rgba $rgba, want $rgb',
+        );
+      }
+      expect(rgba[3], 255, reason: '$where: rgba $rgba');
+    }
+
+    expectColour(at(0.25, 0.25), northWest, 'top left');
+    expectColour(at(0.75, 0.25), northEast, 'top right');
+    expectColour(at(0.25, 0.75), southWest, 'bottom left');
+    expectColour(at(0.75, 0.75), southEast, 'bottom right');
+  });
+
   testWidgets('takeSnapshot sizes are logical pixels at the screen density', (
     tester,
   ) async {

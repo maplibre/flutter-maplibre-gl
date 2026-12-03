@@ -2362,6 +2362,31 @@ final class MapLibreMapController
         });
   }
 
+  // Reads the frame the view shows now. MapLibreMap.snapshot answers from the
+  // live renderer (about 60 ms for a phone screen), so this is a read of the
+  // framebuffer and not a render; the pixels go to Dart raw because a PNG
+  // encode of a full screen costs more than the read itself.
+  @Override
+  public void mapReadViewPixels(MethodChannel.Result result) {
+    if (disposed || mapView == null || mapLibreMap == null) {
+      result.error("MAP_DISPOSED", "The map is gone", null);
+      return;
+    }
+    mapLibreMap.snapshot(
+        bitmap -> {
+          if (disposed) {
+            result.error("MAP_DISPOSED", "The map is gone", null);
+            return;
+          }
+          // ARGB_8888 is laid out as R, G, B, A bytes in memory, which is the
+          // RGBA the Dart side decodes.
+          java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(bitmap.getByteCount());
+          bitmap.copyPixelsToBuffer(buffer);
+          result.success(
+              new PgViewPixels(buffer.array(), (long) bitmap.getWidth(), (long) bitmap.getHeight()));
+        });
+  }
+
   @Override
   public void mapTakeSnapshot(
       @Nullable Long width, @Nullable Long height, MethodChannel.Result result) {

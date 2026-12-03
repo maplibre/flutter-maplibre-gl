@@ -439,6 +439,56 @@ data class PgLatLng (
 }
 
 /**
+ * The pixels of the map view as it is: [width] by [height] physical pixels,
+ * RGBA, four bytes each, rows top to bottom.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PgViewPixels (
+  val pixels: ByteArray,
+  val width: Long,
+  val height: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PgViewPixels {
+      val pixels = pigeonVar_list[0] as ByteArray
+      val width = pigeonVar_list[1] as Long
+      val height = pigeonVar_list[2] as Long
+      return PgViewPixels(pixels, width, height)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      pixels,
+      width,
+      height,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PgViewPixels
+    return MessagesPigeonUtils.deepEquals(this.pixels, other.pixels) && MessagesPigeonUtils.deepEquals(this.width, other.width) && MessagesPigeonUtils.deepEquals(this.height, other.height)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.pixels)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.width)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.height)
+    return result
+  }
+  override fun toString(): String {
+    return "PgViewPixels(pixels=${pixels.contentToString()}, width=$width, height=$height)"
+  }
+}
+
+/**
  * A rectangle of latitudes and longitudes, given by two of its corners.
  *
  * Generated class from Pigeon that represents data sent in messages.
@@ -2026,135 +2076,140 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
       }
       139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgLatLngBounds.fromList(it)
+          PgViewPixels.fromList(it)
         }
       }
       140.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgLatLngQuad.fromList(it)
+          PgLatLngBounds.fromList(it)
         }
       }
       141.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgScreenPoint.fromList(it)
+          PgLatLngQuad.fromList(it)
         }
       }
       142.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgEdgeInsets.fromList(it)
+          PgScreenPoint.fromList(it)
         }
       }
       143.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraPosition.fromList(it)
+          PgEdgeInsets.fromList(it)
         }
       }
       144.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateNewCameraPosition.fromList(it)
+          PgCameraPosition.fromList(it)
         }
       }
       145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateNewLatLng.fromList(it)
+          PgCameraUpdateNewCameraPosition.fromList(it)
         }
       }
       146.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateNewLatLngBounds.fromList(it)
+          PgCameraUpdateNewLatLng.fromList(it)
         }
       }
       147.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateNewLatLngZoom.fromList(it)
+          PgCameraUpdateNewLatLngBounds.fromList(it)
         }
       }
       148.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateScrollBy.fromList(it)
+          PgCameraUpdateNewLatLngZoom.fromList(it)
         }
       }
       149.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateZoomBy.fromList(it)
+          PgCameraUpdateScrollBy.fromList(it)
         }
       }
       150.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateZoomIn.fromList(it)
+          PgCameraUpdateZoomBy.fromList(it)
         }
       }
       151.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateZoomOut.fromList(it)
+          PgCameraUpdateZoomIn.fromList(it)
         }
       }
       152.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateZoomTo.fromList(it)
+          PgCameraUpdateZoomOut.fromList(it)
         }
       }
       153.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateBearingTo.fromList(it)
+          PgCameraUpdateZoomTo.fromList(it)
         }
       }
       154.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraUpdateTiltTo.fromList(it)
+          PgCameraUpdateBearingTo.fromList(it)
         }
       }
       155.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCameraTargetBounds.fromList(it)
+          PgCameraUpdateTiltTo.fromList(it)
         }
       }
       156.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgMinMaxZoomPreference.fromList(it)
+          PgCameraTargetBounds.fromList(it)
         }
       }
       157.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgMyLocationStyle.fromList(it)
+          PgMinMaxZoomPreference.fromList(it)
         }
       }
       158.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgLocationEngineProperties.fromList(it)
+          PgMyLocationStyle.fromList(it)
         }
       }
       159.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgMapOptions.fromList(it)
+          PgLocationEngineProperties.fromList(it)
         }
       }
       160.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgCreationParams.fromList(it)
+          PgMapOptions.fromList(it)
         }
       }
       161.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgManualLocationUpdate.fromList(it)
+          PgCreationParams.fromList(it)
         }
       }
       162.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgUserHeading.fromList(it)
+          PgManualLocationUpdate.fromList(it)
         }
       }
       163.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgUserLocation.fromList(it)
+          PgUserHeading.fromList(it)
         }
       }
       164.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PgFeatureTap.fromList(it)
+          PgUserLocation.fromList(it)
         }
       }
       165.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PgFeatureTap.fromList(it)
+        }
+      }
+      166.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           PgFeatureDrag.fromList(it)
         }
@@ -2204,112 +2259,116 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is PgLatLngBounds -> {
+      is PgViewPixels -> {
         stream.write(139)
         writeValue(stream, value.toList())
       }
-      is PgLatLngQuad -> {
+      is PgLatLngBounds -> {
         stream.write(140)
         writeValue(stream, value.toList())
       }
-      is PgScreenPoint -> {
+      is PgLatLngQuad -> {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is PgEdgeInsets -> {
+      is PgScreenPoint -> {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is PgCameraPosition -> {
+      is PgEdgeInsets -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateNewCameraPosition -> {
+      is PgCameraPosition -> {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateNewLatLng -> {
+      is PgCameraUpdateNewCameraPosition -> {
         stream.write(145)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateNewLatLngBounds -> {
+      is PgCameraUpdateNewLatLng -> {
         stream.write(146)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateNewLatLngZoom -> {
+      is PgCameraUpdateNewLatLngBounds -> {
         stream.write(147)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateScrollBy -> {
+      is PgCameraUpdateNewLatLngZoom -> {
         stream.write(148)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateZoomBy -> {
+      is PgCameraUpdateScrollBy -> {
         stream.write(149)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateZoomIn -> {
+      is PgCameraUpdateZoomBy -> {
         stream.write(150)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateZoomOut -> {
+      is PgCameraUpdateZoomIn -> {
         stream.write(151)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateZoomTo -> {
+      is PgCameraUpdateZoomOut -> {
         stream.write(152)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateBearingTo -> {
+      is PgCameraUpdateZoomTo -> {
         stream.write(153)
         writeValue(stream, value.toList())
       }
-      is PgCameraUpdateTiltTo -> {
+      is PgCameraUpdateBearingTo -> {
         stream.write(154)
         writeValue(stream, value.toList())
       }
-      is PgCameraTargetBounds -> {
+      is PgCameraUpdateTiltTo -> {
         stream.write(155)
         writeValue(stream, value.toList())
       }
-      is PgMinMaxZoomPreference -> {
+      is PgCameraTargetBounds -> {
         stream.write(156)
         writeValue(stream, value.toList())
       }
-      is PgMyLocationStyle -> {
+      is PgMinMaxZoomPreference -> {
         stream.write(157)
         writeValue(stream, value.toList())
       }
-      is PgLocationEngineProperties -> {
+      is PgMyLocationStyle -> {
         stream.write(158)
         writeValue(stream, value.toList())
       }
-      is PgMapOptions -> {
+      is PgLocationEngineProperties -> {
         stream.write(159)
         writeValue(stream, value.toList())
       }
-      is PgCreationParams -> {
+      is PgMapOptions -> {
         stream.write(160)
         writeValue(stream, value.toList())
       }
-      is PgManualLocationUpdate -> {
+      is PgCreationParams -> {
         stream.write(161)
         writeValue(stream, value.toList())
       }
-      is PgUserHeading -> {
+      is PgManualLocationUpdate -> {
         stream.write(162)
         writeValue(stream, value.toList())
       }
-      is PgUserLocation -> {
+      is PgUserHeading -> {
         stream.write(163)
         writeValue(stream, value.toList())
       }
-      is PgFeatureTap -> {
+      is PgUserLocation -> {
         stream.write(164)
         writeValue(stream, value.toList())
       }
-      is PgFeatureDrag -> {
+      is PgFeatureTap -> {
         stream.write(165)
+        writeValue(stream, value.toList())
+      }
+      is PgFeatureDrag -> {
+        stream.write(166)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -3053,6 +3112,14 @@ interface MapLibreMapHostApi {
    * the size of the map view for what is null.
    */
   fun mapTakeSnapshot(width: Long?, height: Long?, callback: (Result<ByteArray?>) -> Unit)
+  /**
+   * Answers with the pixels the map view shows right now, read back from
+   * the live view rather than rendered again: `MapLibreMap.snapshot` on
+   * Android, the view hierarchy drawn into a bitmap on iOS. A freeze-frame
+   * to paint in the map's place while something covers it. Web answers
+   * with an error.
+   */
+  fun mapReadViewPixels(callback: (Result<PgViewPixels?>) -> Unit)
   /**
    * Answers with the ids of the layers of the style, in the order of the
    * style.
@@ -4633,6 +4700,24 @@ interface MapLibreMapHostApi {
             val widthArg = args[0] as Long?
             val heightArg = args[1] as Long?
             api.mapTakeSnapshot(widthArg, heightArg) { result: Result<ByteArray?> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(MessagesPigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(MessagesPigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.mapReadViewPixels$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            api.mapReadViewPixels{ result: Result<PgViewPixels?> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(MessagesPigeonUtils.wrapError(error))
