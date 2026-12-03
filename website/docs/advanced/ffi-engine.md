@@ -143,10 +143,7 @@ These controller calls throw `UnimplementedError` on the FFI engine:
 | --- | --- |
 | User location | `updateMyLocationTrackingMode`, `setTrackingCameraOptions`, `requestMyLocationLatLng`, `setManualLocation` |
 | Language | `setMapLanguage`, `matchMapLanguageWithDeviceDefault` |
-| Camera | `updateContentInsets` |
-| Rendering | `pauseMap`, `resumeMap`, `setMaximumFps` |
-| Network and cache | `setCustomHeaders`, `getCustomHeaders`, `forceOnlineMode`, `invalidateAmbientCache` |
-| Telemetry | `setTelemetryEnabled`, `getTelemetryEnabled` |
+| Network and cache | `setCustomHeaders`, `getCustomHeaders`, `invalidateAmbientCache` |
 
 Everything else, including camera, gestures, style, sources, layers, images,
 feature state, queries, snapshots and the offline functions, works as with the
