@@ -533,6 +533,13 @@ abstract class MapLibrePlatform {
   /// current map view size.
   Future<Uint8List> takeSnapshot({int? width, int? height});
 
+  /// The pixels the map view shows right now, read back from the live view
+  /// rather than rendered again (`MapLibreMap.snapshot` on Android, the view
+  /// hierarchy drawn into a bitmap on iOS), as raw RGBA at the screen's pixel
+  /// size. For a freeze-frame to paint in the map's place while something
+  /// covers it. Web throws.
+  Future<ViewPixels> readViewPixels();
+
   /// Method to set style string
   /// A MapLibre GL style document defining the map's appearance.
   /// The style document specification is at [https://maplibre.org/maplibre-style-spec].

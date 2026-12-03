@@ -152,6 +152,20 @@ class PgLatLng {
   double longitude;
 }
 
+/// The pixels of the map view as it is: [width] by [height] physical pixels,
+/// RGBA, four bytes each, rows top to bottom.
+class PgViewPixels {
+  PgViewPixels({
+    required this.pixels,
+    required this.width,
+    required this.height,
+  });
+
+  Uint8List pixels;
+  int width;
+  int height;
+}
+
 /// A rectangle of latitudes and longitudes, given by two of its corners.
 class PgLatLngBounds {
   PgLatLngBounds({required this.southwest, required this.northeast});
@@ -1213,6 +1227,14 @@ abstract class MapLibreMapHostApi {
   /// the size of the map view for what is null.
   @asyncCallback
   Uint8List? mapTakeSnapshot(int? width, int? height);
+
+  /// Answers with the pixels the map view shows right now, read back from
+  /// the live view rather than rendered again: `MapLibreMap.snapshot` on
+  /// Android, the view hierarchy drawn into a bitmap on iOS. A freeze-frame
+  /// to paint in the map's place while something covers it. Web answers
+  /// with an error.
+  @asyncCallback
+  PgViewPixels? mapReadViewPixels();
 
   /// Answers with the ids of the layers of the style, in the order of the
   /// style.

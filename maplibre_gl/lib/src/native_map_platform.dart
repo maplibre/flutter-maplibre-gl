@@ -1920,6 +1920,19 @@ class _MapLibreNativePlatform extends MapLibrePlatform
   }
 
   @override
+  Future<ViewPixels> readViewPixels() async {
+    final result = await _api.mapReadViewPixels();
+    if (result == null) {
+      throw Exception('Failed to read the map view');
+    }
+    return ViewPixels(
+      pixels: result.pixels,
+      width: result.width,
+      height: result.height,
+    );
+  }
+
+  @override
   Future<Uint8List> takeSnapshot({int? width, int? height}) async {
     final result = await _api.mapTakeSnapshot(width, height);
     if (result == null) {

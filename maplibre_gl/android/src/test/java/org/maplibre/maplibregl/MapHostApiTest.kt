@@ -144,7 +144,7 @@ class MapHostApiTest {
     fun mapCallsHasAMethodForEveryPigeonMethodAndNoOther() {
         val notCalls = setOf("isMapReady", "rejectDuplicateLayerId", "rejectDuplicateSourceId")
 
-        assertEquals(80, pigeonMethods.size)
+        assertEquals(81, pigeonMethods.size)
         assertEquals(
             pigeonMethods.map { it.name }.toSet(),
             MapCalls::class.java.methods.map { it.name }.toSet() - notCalls,
@@ -359,6 +359,15 @@ class MapHostApiTest {
         answer = { _, result -> result.success("not a boolean") }
 
         assertEquals("error", failure<Boolean> { api.mapGetTelemetryEnabled(it) }.code)
+    }
+
+    @Test
+    fun answersTheViewPixelsAsTheyAre() {
+        val snapshot = PgViewPixels(byteArrayOf(1, 2, 3, 4), 1L, 1L)
+        answer = { _, result -> result.success(snapshot) }
+
+        assertSame(snapshot, value<PgViewPixels?> { api.mapReadViewPixels(it) })
+        assertEquals(emptyList<Any?>(), calls.single().arguments)
     }
 
     @Test

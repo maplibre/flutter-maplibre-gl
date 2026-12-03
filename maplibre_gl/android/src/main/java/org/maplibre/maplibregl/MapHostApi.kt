@@ -565,6 +565,10 @@ internal class MapHostApi(private val map: MapCalls) : MapLibreMapHostApi {
     override fun layerGetVisibility(layerId: String, callback: (Result<Boolean?>) -> Unit) =
         call(callback, { it as Boolean? }) { map.layerGetVisibility(layerId, it) }
 
+    // Answered with the view's pixels, already a PgViewPixels.
+    override fun mapReadViewPixels(callback: (Result<PgViewPixels?>) -> Unit) =
+        call(callback, { it as PgViewPixels? }) { map.mapReadViewPixels(it) }
+
     // Answered with the PNG bytes.
     override fun mapTakeSnapshot(
         width: Long?,
