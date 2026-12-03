@@ -4,7 +4,7 @@ An experimental engine for [`maplibre_gl`](https://pub.dev/packages/maplibre_gl)
 It draws the map with MapLibre Native through `dart:ffi`, using the
 [`maplibre_native_ffi`](https://pub.dev/packages/maplibre_native_ffi) binding,
 instead of the MapLibre Android and iOS SDKs. It also brings `maplibre_gl` to
-macOS.
+macOS, Windows and Linux.
 
 Your app keeps the same `maplibre_gl` API: widgets, controller, offline calls
 and errors. Only the engine underneath changes.
@@ -46,11 +46,11 @@ back to the SDK engine.
 | Android | MapLibre Native through FFI (OpenGL ES) |
 | iOS | MapLibre Native through FFI (Metal) |
 | macOS | MapLibre Native through FFI (Metal), the only engine there |
+| Windows, Linux | MapLibre Native through FFI (Vulkan), the only engine there |
 | Web | Unchanged: MapLibre GL JS |
-| Windows, Linux | Not supported yet |
 
-On macOS the engine turns on by itself, since there is no other. On the other
-platforms the call does nothing, so it is safe in shared code.
+On macOS, Windows and Linux the engine turns on by itself, since there is no
+other. On web the call does nothing, so it is safe in shared code.
 
 ## Requirements
 
@@ -60,6 +60,10 @@ platforms the call does nothing, so it is safe in shared code.
 - **macOS**: macOS 14.3 or later, built with Swift Package Manager. A
   sandboxed app needs the `com.apple.security.network.client` entitlement to
   download tiles.
+- **Windows**: a GPU with a Vulkan driver.
+- **Linux**: a GPU with a Vulkan driver. The map reaches the screen without a
+  copy when the OpenGL driver has `GL_EXT_memory_object_fd`; otherwise each
+  frame is copied through the CPU, which is slower.
 - The first build downloads the MapLibre Native library from the
   [maplibre-native-ffi releases](https://github.com/maplibre/maplibre-native-ffi/releases)
   and checks its digest.
@@ -80,6 +84,7 @@ problem: [Experimental FFI engine](https://maplibre.org/flutter-maplibre-gl/adva
 
 ## Credits
 
-The iOS and macOS plugin and parts of their rendering code are adapted from
+The iOS, macOS, Windows and Linux plugins and parts of their rendering code
+are adapted from
 [flutter-maplibre](https://github.com/maplibre/flutter-maplibre) (BSD-3-Clause).
 See [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
