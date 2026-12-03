@@ -70,6 +70,11 @@ class FfiMapPlatform extends MapLibrePlatform
 
   AppLifecycleListener? _lifecycle;
 
+  final _events = StreamController<mln.RuntimeEvent>.broadcast(sync: true);
+
+  @override
+  Stream<mln.RuntimeEvent> get runtimeEvents => _events.stream;
+
   @override
   Future<void> initPlatform(int id) async {
     await _ready.future;
@@ -94,6 +99,9 @@ class FfiMapPlatform extends MapLibrePlatform
       creationParams['options'] as Map? ?? const {},
     );
     _applyOptions(options);
+    configureFeatureDrag(
+      dragEnabled: creationParams['dragEnabled'] as bool? ?? true,
+    );
     if (CameraCodec.positionFromMap(creationParams['initialCameraPosition'])
         case final position?) {
       ornamentCamera.value = OrnamentCamera(
@@ -139,6 +147,7 @@ class FfiMapPlatform extends MapLibrePlatform
 
   void _applyOptions(Map<String, dynamic> options) {
     gestureFlags.apply(options);
+    applyFeatureOptions(options);
     ornamentConfig.applyOptions(options);
     if (options['trackCameraPosition'] case final bool track) {
       _trackCameraPosition = track;
@@ -234,6 +243,7 @@ class FfiMapPlatform extends MapLibrePlatform
   // Events -------------------------------------------------------------------
 
   void _onEvent(mln.RuntimeEvent event) {
+    if (!_disposed) _events.add(event);
     switch (event.type) {
       case mln.RuntimeEventType.mapStyleLoaded:
         unawaited(_loadAttributions());
@@ -578,6 +588,7 @@ class FfiMapPlatform extends MapLibrePlatform
     live.remove(this);
     _idleTimer?.cancel();
     _lifecycle?.dispose();
+    unawaited(_events.close());
     _projection?.release();
     _projection = null;
     shownCamera.dispose();

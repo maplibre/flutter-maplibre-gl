@@ -6,6 +6,13 @@ import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.da
 /// Style images, feature state, feature queries, snapshots, and the taps and
 /// drags on features that annotations rely on, on the FFI engine.
 mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
+  /// The widget's `dragEnabled`, from the creation parameters.
+  void configureFeatureDrag({required bool dragEnabled}) {}
+
+  /// The feature keys of a maplibre_gl options map (at creation and on every
+  /// update), such as `featureTapsTriggersMapClick`.
+  void applyFeatureOptions(Map<String, dynamic> options) {}
+
   /// A tap at [point]. Reports the tapped feature through
   /// [onFeatureTappedPlatform], and answers whether the map click should be
   /// reported too.

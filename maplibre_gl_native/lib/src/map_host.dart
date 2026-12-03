@@ -20,6 +20,10 @@ abstract interface class FfiMapHost {
   /// Whether the platform was disposed, after which no callback may fire.
   bool get isDisposed;
 
+  /// The runtime events of this map, as they arrive on the UI isolate:
+  /// style loaded, idle, camera, source and tile events.
+  Stream<mln.RuntimeEvent> get runtimeEvents;
+
   /// Converts a point of the map view to the payload `point` and `latLng`
   /// that maplibre_gl's click callbacks take.
   Map<String, dynamic> pointEvent(Offset point);
