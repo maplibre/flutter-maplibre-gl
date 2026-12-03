@@ -410,8 +410,12 @@ jobs:
   # Windows and Linux have only the FFI engine. The runners have no GPU, so
   # these jobs check that the example and the plugin's C++ build; flutter
   # build gets the dependencies and the MapLibre Native library itself.
-  build-windows:
-    name: "Build Windows"
+  # Windows and Linux have only the FFI engine. The runners have no GPU, so
+  # the map renders through Mesa's lavapipe, a software Vulkan driver, and
+  # copies its frames through the CPU: the zero-copy paths need a real GPU.
+  # The build must pass; the integration tests report without blocking.
+  integration-windows:
+    name: "Integration tests (Windows, ffi)"
     needs: changes
     if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
@@ -424,22 +428,53 @@ jobs:
       - name: Build the example
         working-directory: maplibre_gl_example
         run: flutter build windows --debug
+      # The Vulkan runtime components bring the loader, and Mesa brings
+      # lavapipe. Steps run elevated, and an elevated loader ignores
+      # VK_DRIVER_FILES, so lavapipe goes in the registry as well. Both
+      # downloads are pinned.
+      - name: Install Vulkan (lavapipe)
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\vulkan"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest https://sdk.lunarg.com/sdk/download/1.4.357.0/windows/vulkan-runtime-components.zip -OutFile "$dir\runtime.zip"
+          Expand-Archive "$dir\runtime.zip" "$dir\runtime"
+          $loader = Get-ChildItem "$dir\runtime" -Recurse -Filter vulkan-1.dll | Where-Object { $_.DirectoryName -match 'x64' } | Select-Object -First 1
+          Invoke-WebRequest https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z -OutFile "$dir\mesa.7z"
+          7z x "$dir\mesa.7z" "-o$dir\mesa" | Out-Null
+          $icd = Get-ChildItem "$dir\mesa\x64" -Filter lvp_icd.x86_64.json | Select-Object -First 1
+          Add-Content $env:GITHUB_PATH $loader.DirectoryName
+          Add-Content $env:GITHUB_ENV "VK_DRIVER_FILES=$($icd.FullName)"
+          $drivers = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+          New-Item -Force $drivers | Out-Null
+          New-ItemProperty -Force -Path $drivers -Name $icd.FullName -PropertyType DWord -Value 0 | Out-Null
+      - name: Run integration tests
+        id: tests
+        continue-on-error: true
+        timeout-minutes: 45
+        working-directory: maplibre_gl_example
+        run: flutter test integration_test/all_tests.dart -d windows --dart-define=FFI=true
+      - name: Report failures
+        if: steps.tests.outcome != 'success'
+        run: echo "::warning::Integration tests failed on Windows (FFI engine, not blocking)."
 
-  build-linux:
-    name: "Build Linux"
+  integration-linux:
+    name: "Integration tests (Linux, ffi)"
     needs: changes
     if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      # Flutter's Linux toolchain and GTK, and the OpenGL (libepoxy, EGL) and
-      # Vulkan headers of the plugin's zero-copy texture.
-      - name: Install the Linux build dependencies
+      # Flutter's Linux toolchain and GTK, the OpenGL (libepoxy, EGL) and
+      # Vulkan headers of the plugin's zero-copy texture, and lavapipe and a
+      # virtual display for the tests.
+      - name: Install the Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libstdc++-12-dev \
-            libepoxy-dev libegl-dev libgles-dev libvulkan-dev
+            libepoxy-dev libegl-dev libgles-dev libvulkan-dev \
+            libvulkan1 mesa-vulkan-drivers xvfb
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -447,6 +482,15 @@ jobs:
       - name: Build the example
         working-directory: maplibre_gl_example
         run: flutter build linux --debug
+      - name: Run integration tests
+        id: tests
+        continue-on-error: true
+        timeout-minutes: 45
+        working-directory: maplibre_gl_example
+        run: xvfb-run -a flutter test integration_test/all_tests.dart -d linux --dart-define=FFI=true
+      - name: Report failures
+        if: steps.tests.outcome != 'success'
+        run: echo "::warning::Integration tests failed on Linux (FFI engine, not blocking)."
 
   # On main, build web in release mode and upload it so the docs deploy can
   # reuse it (no second web build). On PRs/other branches, a plain web build:
@@ -570,7 +614,7 @@ jobs:
   ci-result:
     name: "CI result"
     if: always()
-    needs: [changes, dart-checks, test-web, integration-web, integration-android, build-android, android-gradle-compat, integration-ios, integration-macos, build-windows, build-linux, build-web, check-docs]
+    needs: [changes, dart-checks, test-web, integration-web, integration-android, build-android, android-gradle-compat, integration-ios, integration-macos, integration-windows, integration-linux, build-web, check-docs]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if a job failed or was cancelled
