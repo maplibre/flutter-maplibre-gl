@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maplibre_gl_native/src/platform/darwin_platform.dart';
+import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 
 void main() {
