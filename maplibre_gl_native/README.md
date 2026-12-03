@@ -3,7 +3,8 @@
 An experimental engine for [`maplibre_gl`](https://pub.dev/packages/maplibre_gl).
 It draws the map with MapLibre Native through `dart:ffi`, using the
 [`maplibre_native_ffi`](https://pub.dev/packages/maplibre_native_ffi) binding,
-instead of the MapLibre Android and iOS SDKs.
+instead of the MapLibre Android and iOS SDKs. It also brings `maplibre_gl` to
+macOS.
 
 Your app keeps the same `maplibre_gl` API: widgets, controller, offline calls
 and errors. Only the engine underneath changes.
@@ -44,16 +45,20 @@ back to the SDK engine.
 | --- | --- |
 | Android | MapLibre Native through FFI (OpenGL ES) |
 | iOS | MapLibre Native through FFI (Metal) |
+| macOS | MapLibre Native through FFI (Metal), the only engine there |
 | Web | Unchanged: MapLibre GL JS |
-| macOS, Windows, Linux | Not supported |
+| Windows, Linux | Not supported yet |
 
-On web and desktop the call does nothing, so it is safe in shared code.
+On the other platforms the call does nothing, so it is safe in shared code.
 
 ## Requirements
 
 - **Android**: minSdk 24 and a device with OpenGL ES 3.0.
 - **iOS**: iOS 15.5 or later (the minimum of `maplibre_gl`), built with Swift Package Manager (CocoaPods is
   not supported). The iOS simulator runs only on Apple silicon Macs (arm64).
+- **macOS**: macOS 14.3 or later, built with Swift Package Manager. A
+  sandboxed app needs the `com.apple.security.network.client` entitlement to
+  download tiles.
 - The first build downloads the MapLibre Native library from the
   [maplibre-native-ffi releases](https://github.com/maplibre/maplibre-native-ffi/releases)
   and checks its digest.
@@ -74,6 +79,6 @@ problem: [Experimental FFI engine](https://maplibre.org/flutter-maplibre-gl/adva
 
 ## Credits
 
-The iOS plugin and parts of the iOS rendering code are adapted from
+The iOS and macOS plugin and parts of their rendering code are adapted from
 [flutter-maplibre](https://github.com/maplibre/flutter-maplibre) (BSD-3-Clause).
 See [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).

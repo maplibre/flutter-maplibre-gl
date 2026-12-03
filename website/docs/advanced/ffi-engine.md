@@ -1,7 +1,8 @@
 # Experimental FFI Engine
 
-`maplibre_gl_native` is a second engine for `maplibre_gl` on Android and iOS. It
-draws the map with MapLibre Native through `dart:ffi`, using the
+`maplibre_gl_native` is a second engine for `maplibre_gl` on Android and iOS,
+and the first one on macOS. It draws the map with MapLibre Native through
+`dart:ffi`, using the
 [`maplibre_native_ffi`](https://pub.dev/packages/maplibre_native_ffi) binding,
 instead of the MapLibre Android and iOS SDKs. You turn it on with one line; the
 `maplibre_gl` API stays the same.
@@ -18,12 +19,12 @@ message, and the map is a native view composed with your widgets. The FFI
 engine calls MapLibre Native directly from Dart, and the map is a Flutter
 `Texture` like any other widget:
 
-- Android and iOS run the same Dart code, so they behave the same, errors
-  included.
+- Android, iOS and macOS run the same Dart code, so they behave the same,
+  errors included.
 - Screen projections such as `toScreenLocation` and `toLatLng` answer without a
   round trip to the platform thread.
 - There is no platform view to compose with your widgets.
-- The same path can later bring the map to desktop.
+- The same path brings the map to desktop: macOS now, Windows and Linux next.
 
 Measured on an Android emulator, so these are ratios rather than device numbers
 (median of 5 runs; details in `maplibre_gl_example/tool/bench/RESULTS.md`):
@@ -72,17 +73,22 @@ cache and HTTP header functions. To go back, remove the line.
 | --- | --- |
 | Android | MapLibre Native through FFI, drawn with OpenGL ES |
 | iOS | MapLibre Native through FFI, drawn with Metal |
+| macOS | MapLibre Native through FFI, drawn with Metal |
 | Web | Unchanged: MapLibre GL JS |
-| macOS, Windows, Linux | Not supported |
+| Windows, Linux | Not supported yet |
 
-On web and desktop the call does nothing, so it is safe in code shared by every
-platform.
+On the other platforms the call does nothing, so it is safe in code shared by
+every platform. On macOS there is no SDK engine, so a macOS app needs the call.
 
 ### Requirements
 
 - **Android**: minSdk 24 and a device with OpenGL ES 3.0.
 - **iOS**: iOS 15.5 or later (the minimum of `maplibre_gl`), built with Swift Package Manager. CocoaPods is not
   supported. The iOS simulator runs only on Apple silicon Macs (arm64).
+- **macOS**: macOS 14.3 or later, built with Swift Package Manager. Set the
+  app's deployment target to 14.3, and give a sandboxed app the
+  `com.apple.security.network.client` entitlement, or it can't download
+  tiles.
 - The first build downloads the MapLibre Native library from the
   [maplibre-native-ffi releases](https://github.com/maplibre/maplibre-native-ffi/releases)
   and checks its digest, so that build needs network access.
@@ -103,6 +109,22 @@ the map reaches the screen:
 
 The calls listed in [Differences from the SDK engine](#differences-from-the-sdk-engine)
 are the exception.
+
+## Mouse and trackpad
+
+On macOS the map follows the mouse and the trackpad:
+
+| Input | Camera |
+| --- | --- |
+| Drag | Pans |
+| Mouse wheel | Zooms around the cursor |
+| Double click | Zooms in |
+| Trackpad scroll | Pans |
+| Trackpad pinch and twist | Zooms and rotates |
+
+`scrollGesturesEnabled`, `zoomGesturesEnabled` and the other gesture options
+apply to these too. There is no mouse gesture for tilt yet: set it through the
+camera.
 
 ## Cache and offline regions are shared
 
