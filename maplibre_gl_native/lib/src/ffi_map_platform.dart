@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/map_gestures.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
+import 'package:maplibre_gl_native/src/ornaments/ornaments.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
@@ -40,6 +41,14 @@ class FfiMapPlatform extends MapLibrePlatform {
 
   /// The camera of the frame on screen, which widgets over the map follow.
   final ValueNotifier<mln.Camera?> shownCamera = ValueNotifier(null);
+
+  /// The ornaments over the map: their options, the camera they show, and
+  /// the attributions of the style's sources.
+  final ornamentConfig = OrnamentConfig();
+  final ValueNotifier<OrnamentCamera> ornamentCamera = ValueNotifier(
+    const OrnamentCamera(),
+  );
+  final ValueNotifier<List<String>> attributions = ValueNotifier(const []);
 
   /// The view of the frame on screen, and its projection once asked for.
   mln.MapView? _shownView;
@@ -80,6 +89,14 @@ class FfiMapPlatform extends MapLibrePlatform {
       creationParams['options'] as Map? ?? const {},
     );
     _applyOptions(options);
+    if (CameraCodec.positionFromMap(creationParams['initialCameraPosition'])
+        case final position?) {
+      ornamentCamera.value = OrnamentCamera(
+        bearing: position.bearing,
+        zoom: position.zoom,
+        latitude: position.target.latitude,
+      );
+    }
     final renderer = await MapRenderer.create(
       extent: extent,
       pacing: pacing,
@@ -117,6 +134,7 @@ class FfiMapPlatform extends MapLibrePlatform {
 
   void _applyOptions(Map<String, dynamic> options) {
     gestureFlags.apply(options);
+    ornamentConfig.applyOptions(options);
     if (options['trackCameraPosition'] case final bool track) {
       _trackCameraPosition = track;
     }
@@ -213,13 +231,37 @@ class FfiMapPlatform extends MapLibrePlatform {
   void _onEvent(mln.RuntimeEvent event) {
     switch (event.type) {
       case mln.RuntimeEventType.mapStyleLoaded:
+        unawaited(_loadAttributions());
         onMapStyleLoadedPlatform(null);
+      case mln.RuntimeEventType.mapSourceChanged:
+        unawaited(_loadAttributions());
       case mln.RuntimeEventType.mapIdle:
         onMapIdlePlatform(null);
       case mln.RuntimeEventType.mapLoadingFailed:
         debugPrint('maplibre_gl_native: loading failed: ${event.message}');
     }
   }
+
+  Future<void> _loadAttributions() async {
+    final renderer = _renderer;
+    if (renderer == null || _disposed) return;
+    final sources = await renderer.map.listStyleSources();
+    if (_disposed) return;
+    final list = [
+      for (final source in sources)
+        if (source.attribution.isNotEmpty) source.attribution,
+    ];
+    if (!listEquals(list, attributions.value)) attributions.value = list;
+  }
+
+  /// Turns the map back to north, as a tap on the compass does on Android.
+  void _onCompassTap() => unawaited(
+    _updateCamera(
+      CameraUpdate.bearingTo(0),
+      mln.CameraUpdateMode.ease,
+      duration: const Duration(milliseconds: 150),
+    ),
+  );
 
   /// Follows the camera through the frames that reach the screen: a move
   /// starts with the first frame whose camera changed and ends once the
@@ -233,6 +275,11 @@ class FfiMapPlatform extends MapLibrePlatform {
     if (camera == shownCamera.value) return;
     final first = shownCamera.value == null;
     shownCamera.value = camera;
+    ornamentCamera.value = OrnamentCamera(
+      bearing: camera.bearing,
+      zoom: camera.zoom,
+      latitude: camera.center.latitude,
+    );
     if (first) return;
     if (!_cameraMoving) {
       _cameraMoving = true;
@@ -504,6 +551,9 @@ class FfiMapPlatform extends MapLibrePlatform {
     _projection?.release();
     _projection = null;
     shownCamera.dispose();
+    ornamentCamera.dispose();
+    attributions.dispose();
+    ornamentConfig.dispose();
     unawaited(_renderer?.dispose());
     _renderer = null;
     super.dispose();
@@ -579,14 +629,28 @@ class _FfiMapViewState extends State<_FfiMapView> {
       final platform = widget.platform;
       final renderer = platform.renderer;
       if (renderer == null) return const SizedBox.expand();
-      return MapGestures(
-        map: renderer.map,
-        flags: platform.gestureFlags,
-        onTap: platform._onTap,
-        onLongPress: platform._onLongPress,
-        onGestureStart: platform._onGestureStart,
-        onGestureEnd: platform._onGestureEnd,
-        child: Texture(textureId: renderer.textureId),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          MapGestures(
+            map: renderer.map,
+            flags: platform.gestureFlags,
+            onTap: platform._onTap,
+            onLongPress: platform._onLongPress,
+            onGestureStart: platform._onGestureStart,
+            onGestureEnd: platform._onGestureEnd,
+            child: Texture(textureId: renderer.textureId),
+          ),
+          ValueListenableBuilder(
+            valueListenable: platform.attributions,
+            builder: (context, attributions, _) => OrnamentsOverlay(
+              config: platform.ornamentConfig,
+              camera: platform.ornamentCamera,
+              attributions: attributions,
+              onCompassTap: platform._onCompassTap,
+            ),
+          ),
+        ],
       );
     },
   );
