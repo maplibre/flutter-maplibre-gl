@@ -97,6 +97,10 @@ final class MapRenderer {
   void Function(RenderFrameResult frame)? onFrame;
 
   int get textureId => _texture.textureId;
+
+  /// The attached render session, or null while the map sleeps or after
+  /// dispose. Feature queries answer from its latest frame.
+  RenderSessionHandle? get session => _disposed || _asleep ? null : _session;
   LogicalExtent get extent => _extent;
 
   var _disposed = false;

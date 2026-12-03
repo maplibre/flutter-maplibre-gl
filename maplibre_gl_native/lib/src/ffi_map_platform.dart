@@ -223,6 +223,8 @@ class FfiMapPlatform extends MapLibrePlatform
   @override
   Future<void> setStyle(String styleString) async {
     final renderer = await _ready.future;
+    // A new style drops every layer, the interactive ones too.
+    interactiveLayerIds.clear();
     _setStyle(renderer.map, styleString);
   }
 
@@ -356,6 +358,12 @@ class FfiMapPlatform extends MapLibrePlatform
 
   @override
   bool get isDisposed => _disposed;
+
+  @override
+  final Set<String> interactiveLayerIds = {};
+
+  @override
+  mln.RenderSessionHandle? get renderSession => _renderer?.session;
 
   @override
   Map<String, dynamic> pointEvent(Offset point) => {

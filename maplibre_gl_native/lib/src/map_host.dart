@@ -24,6 +24,10 @@ abstract interface class FfiMapHost {
   /// style loaded, idle, camera, source and tile events.
   Stream<mln.RuntimeEvent> get runtimeEvents;
 
+  /// The layers whose features report taps and drags: the annotation layers
+  /// added with `enableInteraction`. The style mixin keeps it up to date.
+  Set<String> get interactiveLayerIds;
+
   /// Converts a point of the map view to the payload `point` and `latLng`
   /// that maplibre_gl's click callbacks take.
   Map<String, dynamic> pointEvent(Offset point);

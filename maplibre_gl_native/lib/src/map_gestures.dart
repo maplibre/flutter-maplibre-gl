@@ -170,12 +170,17 @@ class _MapGesturesState extends State<MapGestures> {
   var _dragging = false;
   Offset? _dragPoint;
 
+  /// Where the last pointer went down. A scale gesture starts only after the
+  /// touch slop, but a feature drag grabs what is under the finger's down
+  /// point, as on Android.
+  Offset? _downPoint;
+
   void _onScaleStart(ScaleStartDetails details) {
     _pointersDown = true;
     final drag = widget.featureDrag;
     if (drag != null && details.pointerCount == 1 && drag.enabled()) {
-      final start = details.localFocalPoint;
-      _dragPoint = start;
+      final start = _downPoint ?? details.localFocalPoint;
+      _dragPoint = details.localFocalPoint;
       final pending = _dragPending = drag.start(start);
       unawaited(
         pending.then((grabbed) {
@@ -306,7 +311,12 @@ class _MapGesturesState extends State<MapGestures> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (event) => _downPoint = event.localPosition,
+    child: _detector(),
+  );
+
+  Widget _detector() => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onScaleStart: _onScaleStart,
     onScaleUpdate: _onScaleUpdate,
