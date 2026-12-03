@@ -223,8 +223,10 @@ class FfiMapPlatform extends MapLibrePlatform
   @override
   Future<void> setStyle(String styleString) async {
     final renderer = await _ready.future;
-    // A new style drops every layer, the interactive ones too.
+    // A new style drops every layer, the interactive ones too, and the
+    // filters and GeoJSON data the style mixin keeps for it.
     interactiveLayerIds.clear();
+    resetStyleState();
     _setStyle(renderer.map, styleString);
   }
 
