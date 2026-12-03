@@ -43,6 +43,7 @@ class MapGestures extends StatefulWidget {
     this.onLongPress,
     this.onGestureStart,
     this.onGestureEnd,
+    this.featureDrag,
     super.key,
   });
 
@@ -58,8 +59,30 @@ class MapGestures extends StatefulWidget {
   final VoidCallback? onGestureStart;
   final VoidCallback? onGestureEnd;
 
+  /// Dragging annotations: when a one-finger drag starts on a draggable
+  /// feature, the feature follows the finger and the map does not pan.
+  final FeatureDragHooks? featureDrag;
+
   @override
   State<MapGestures> createState() => _MapGesturesState();
+}
+
+/// How [MapGestures] hands one-finger drags to the features under them.
+final class FeatureDragHooks {
+  const FeatureDragHooks({
+    required this.enabled,
+    required this.start,
+    required this.update,
+    required this.end,
+  });
+
+  /// Whether feature dragging is on now.
+  final bool Function() enabled;
+
+  /// Answers true when the drag grabbed a draggable feature at the point.
+  final Future<bool> Function(Offset point) start;
+  final void Function(Offset point) update;
+  final void Function(Offset point) end;
 }
 
 /// What a two-finger gesture turned out to be. A vertical drag of two
@@ -141,15 +164,57 @@ class _MapGesturesState extends State<MapGestures> {
   static ScreenPoint _point(Offset offset) =>
       ScreenPoint(x: offset.dx, y: offset.dy);
 
+  /// A feature drag: pending while the hooks look for a feature under the
+  /// finger, active once one was grabbed. Either way the map doesn't pan.
+  Future<bool>? _dragPending;
+  var _dragging = false;
+  Offset? _dragPoint;
+
   void _onScaleStart(ScaleStartDetails details) {
     _pointersDown = true;
+    final drag = widget.featureDrag;
+    if (drag != null && details.pointerCount == 1 && drag.enabled()) {
+      final start = details.localFocalPoint;
+      _dragPoint = start;
+      final pending = _dragPending = drag.start(start);
+      unawaited(
+        pending.then((grabbed) {
+          if (!identical(pending, _dragPending)) return;
+          _dragPending = null;
+          if (!grabbed) return;
+          _dragging = true;
+          // The finger may have moved, or lifted, while the hooks looked.
+          final point = _dragPoint;
+          if (point != null) drag.update(point);
+          if (!_pointersDown) _finishDrag();
+        }),
+      );
+    }
     _lastScale = 1;
     _lastRotation = 0;
     _twoFingerTravel = Offset.zero;
     _mode = _TwoFingerMode.undecided;
   }
 
+  void _finishDrag() {
+    _dragging = false;
+    final point = _dragPoint;
+    if (point != null) widget.featureDrag?.end(point);
+    _dragPoint = null;
+  }
+
   void _onScaleUpdate(ScaleUpdateDetails details) {
+    if (_dragPending != null || _dragging) {
+      if (details.pointerCount > 1) {
+        // A second finger ends the drag where it is.
+        _dragPending = null;
+        if (_dragging) _finishDrag();
+      } else {
+        _dragPoint = details.localFocalPoint;
+        if (_dragging) widget.featureDrag?.update(details.localFocalPoint);
+        return;
+      }
+    }
     final flags = widget.flags;
     final twoFingers = details.pointerCount > 1;
     if (twoFingers && _mode == _TwoFingerMode.undecided) {
@@ -205,6 +270,11 @@ class _MapGesturesState extends State<MapGestures> {
 
   void _onScaleEnd(ScaleEndDetails details) {
     _pointersDown = details.pointerCount > 0;
+    if (_dragging) {
+      _finishDrag();
+      return;
+    }
+    // A pending lookup finishes the drag itself if it grabs something.
     if (!_moving) return;
     final fling = widget.flags.scroll && details.pointerCount == 0;
     _handle(

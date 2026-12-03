@@ -7,9 +7,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl_native/src/camera_codec.dart';
+import 'package:maplibre_gl_native/src/features/feature_api.dart';
 import 'package:maplibre_gl_native/src/map_gestures.dart';
+import 'package:maplibre_gl_native/src/map_host.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
 import 'package:maplibre_gl_native/src/ornaments/ornaments.dart';
+import 'package:maplibre_gl_native/src/style/style_api.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
@@ -22,7 +25,9 @@ const _invalidArgument = 'INVALID_ARGUMENT';
 /// gestures and their options, taps, screen projections, and the app
 /// lifecycle. Every other member throws an [UnimplementedError] through
 /// [noSuchMethod].
-class FfiMapPlatform extends MapLibrePlatform {
+class FfiMapPlatform extends MapLibrePlatform
+    with FfiStyleApi, FfiFeatureApi
+    implements FfiMapHost {
   FfiMapPlatform(this.pacing);
 
   final FramePacing pacing;
@@ -314,11 +319,36 @@ class FfiMapPlatform extends MapLibrePlatform {
     if (_cameraMoving) _armIdle();
   }
 
-  void _onTap(Offset point) => onMapClickPlatform(_pointEvent(point));
+  void _onTap(Offset point) => unawaited(() async {
+    if (await handleTap(point) && !_disposed) {
+      onMapClickPlatform(pointEvent(point));
+    }
+  }());
 
-  void _onLongPress(Offset point) => onMapLongClickPlatform(_pointEvent(point));
+  void _onLongPress(Offset point) => onMapLongClickPlatform(pointEvent(point));
 
-  Map<String, dynamic> _pointEvent(Offset point) => {
+  // FfiMapHost ---------------------------------------------------------------
+
+  @override
+  Future<mln.MapHandle> get readyMap async => (await _ready.future).map;
+
+  @override
+  mln.MapProjectionHandle shownProjection() => _projectionOf();
+
+  @override
+  ({double width, double height}) get viewSize {
+    final extent = _renderer?.extent;
+    return (
+      width: extent?.width.toDouble() ?? 0,
+      height: extent?.height.toDouble() ?? 0,
+    );
+  }
+
+  @override
+  bool get isDisposed => _disposed;
+
+  @override
+  Map<String, dynamic> pointEvent(Offset point) => {
     'point': Point<double>(point.dx, point.dy),
     'latLng': CameraCodec.fromLatLng(
       _projectionOf().latLngForPixel(mln.ScreenPoint(x: point.dx, y: point.dy)),
@@ -639,6 +669,12 @@ class _FfiMapViewState extends State<_FfiMapView> {
             onLongPress: platform._onLongPress,
             onGestureStart: platform._onGestureStart,
             onGestureEnd: platform._onGestureEnd,
+            featureDrag: FeatureDragHooks(
+              enabled: () => platform.featureDragEnabled,
+              start: platform.dragStart,
+              update: platform.dragUpdate,
+              end: platform.dragEnd,
+            ),
             child: Texture(textureId: renderer.textureId),
           ),
           ValueListenableBuilder(
