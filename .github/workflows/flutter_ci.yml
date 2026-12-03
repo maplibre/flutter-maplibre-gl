@@ -38,6 +38,7 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       android: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.android == 'true' }}
       ios: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.ios == 'true' }}
+      macos: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.macos == 'true' }}
       web: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.web == 'true' }}
       docs: ${{ steps.filter.outputs.docs }}
       gradle: ${{ steps.filter.outputs.gradle }}
@@ -80,6 +81,12 @@ jobs:
               - 'maplibre_gl/ios/**'
               - 'maplibre_gl_native/darwin/**'
               - 'maplibre_gl_example/ios/**'
+              - 'maplibre_gl_example/integration_test/!(*_web_test).dart'
+              - 'maplibre_gl_example/integration_test/support/**'
+            macos:
+              - *shared
+              - 'maplibre_gl_native/darwin/**'
+              - 'maplibre_gl_example/macos/**'
               - 'maplibre_gl_example/integration_test/!(*_web_test).dart'
               - 'maplibre_gl_example/integration_test/support/**'
             web:
@@ -359,6 +366,35 @@ jobs:
         if: matrix.backend == 'ffi' && steps.tests.outcome != 'success'
         run: echo "::warning::Integration tests failed on the experimental FFI backend (not blocking)."
 
+  # macOS has only the FFI engine. The build must pass; the integration
+  # tests report without blocking, as on the other platforms' FFI jobs.
+  integration-macos:
+    name: "Integration tests (macOS, ffi)"
+    needs: changes
+    if: needs.changes.outputs.macos == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: bluefireteam/melos-action@v3
+        with:
+          run-bootstrap: true
+      - name: Build the example
+        working-directory: maplibre_gl_example
+        run: flutter build macos --debug
+      - name: Run integration tests
+        id: tests
+        continue-on-error: true
+        timeout-minutes: 60
+        working-directory: maplibre_gl_example
+        run: flutter test integration_test/all_tests.dart -d macos --dart-define=FFI=true
+      - name: Report failures
+        if: steps.tests.outcome != 'success'
+        run: echo "::warning::Integration tests failed on macOS (FFI engine, not blocking)."
+
   # On main, build web in release mode and upload it so the docs deploy can
   # reuse it (no second web build). On PRs/other branches, a plain web build:
   # the only release (dart2js) web compile a PR sees, since integration-web
@@ -481,7 +517,7 @@ jobs:
   ci-result:
     name: "CI result"
     if: always()
-    needs: [changes, dart-checks, test-web, integration-web, integration-android, build-android, android-gradle-compat, integration-ios, build-web, check-docs]
+    needs: [changes, dart-checks, test-web, integration-web, integration-android, build-android, android-gradle-compat, integration-ios, integration-macos, build-web, check-docs]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if a job failed or was cancelled
