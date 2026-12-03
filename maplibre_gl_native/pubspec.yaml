@@ -18,7 +18,7 @@ dependencies:
   maplibre_gl_platform_interface: ^0.28.1
   # Pinned exactly: until its version reaches 1.0, any release may break the
   # API, so every bump is a deliberate change.
-  maplibre_native_ffi: 0.202612.0
+  maplibre_native_ffi: 0.202612.1
 
 dev_dependencies:
   flutter_test:
