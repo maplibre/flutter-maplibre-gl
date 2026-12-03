@@ -19,9 +19,9 @@ permissions:
 jobs:
   # Detect which parts of the repo changed so we only run the relevant jobs.
   # `code` => Dart/native/CI sources: needs the Dart checks.
-  # `android`, `ios`, `web` => what a platform builds and tests: the shared
-  #   Dart and CI sources plus that platform's own code. A web-only PR skips
-  #   the Android and iOS jobs, and so on.
+  # `android`, `ios`, `macos`, `windows`, `linux`, `web` => what a platform
+  #   builds and tests: the shared Dart and CI sources plus that platform's
+  #   own code. A web-only PR skips the Android and iOS jobs, and so on.
   # `docs` => anything that changes the rendered site: needs the docs build.
   #
   # Pushes to main and release branches, and manual runs, run every platform:
@@ -39,6 +39,8 @@ jobs:
       android: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.android == 'true' }}
       ios: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.ios == 'true' }}
       macos: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.macos == 'true' }}
+      windows: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.windows == 'true' }}
+      linux: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.linux == 'true' }}
       web: ${{ steps.scope.outputs.all == 'true' || steps.filter.outputs.web == 'true' }}
       docs: ${{ steps.filter.outputs.docs }}
       gradle: ${{ steps.filter.outputs.gradle }}
@@ -89,6 +91,16 @@ jobs:
               - 'maplibre_gl_example/macos/**'
               - 'maplibre_gl_example/integration_test/!(*_web_test).dart'
               - 'maplibre_gl_example/integration_test/support/**'
+            windows:
+              - *shared
+              - 'maplibre_gl_native/desktop/**'
+              - 'maplibre_gl_native/windows/**'
+              - 'maplibre_gl_example/windows/**'
+            linux:
+              - *shared
+              - 'maplibre_gl_native/desktop/**'
+              - 'maplibre_gl_native/linux/**'
+              - 'maplibre_gl_example/linux/**'
             web:
               - *shared
               - 'maplibre_gl_web/**'
@@ -395,6 +407,47 @@ jobs:
         if: steps.tests.outcome != 'success'
         run: echo "::warning::Integration tests failed on macOS (FFI engine, not blocking)."
 
+  # Windows and Linux have only the FFI engine. The runners have no GPU, so
+  # these jobs check that the example and the plugin's C++ build; flutter
+  # build gets the dependencies and the MapLibre Native library itself.
+  build-windows:
+    name: "Build Windows"
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build the example
+        working-directory: maplibre_gl_example
+        run: flutter build windows --debug
+
+  build-linux:
+    name: "Build Linux"
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # Flutter's Linux toolchain and GTK, and the OpenGL (libepoxy, EGL) and
+      # Vulkan headers of the plugin's zero-copy texture.
+      - name: Install the Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libepoxy-dev libegl-dev libgles-dev libvulkan-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build the example
+        working-directory: maplibre_gl_example
+        run: flutter build linux --debug
+
   # On main, build web in release mode and upload it so the docs deploy can
   # reuse it (no second web build). On PRs/other branches, a plain web build:
   # the only release (dart2js) web compile a PR sees, since integration-web
@@ -517,7 +570,7 @@ jobs:
   ci-result:
     name: "CI result"
     if: always()
-    needs: [changes, dart-checks, test-web, integration-web, integration-android, build-android, android-gradle-compat, integration-ios, integration-macos, build-web, check-docs]
+    needs: [changes, dart-checks, test-web, integration-web, integration-android, build-android, android-gradle-compat, integration-ios, integration-macos, build-windows, build-linux, build-web, check-docs]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if a job failed or was cancelled
