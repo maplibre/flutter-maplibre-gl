@@ -5,8 +5,9 @@ import PackageDescription
 let package = Package(
     name: "maplibre_gl_native",
     platforms: [
-        // The deployment target of the MapLibre Native C library.
+        // The deployment targets of the MapLibre Native C library.
         .iOS("15.0"),
+        .macOS("14.3"),
     ],
     products: [
         .library(name: "maplibre-gl-native", targets: ["maplibre_gl_native"]),

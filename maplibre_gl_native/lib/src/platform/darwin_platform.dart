@@ -7,7 +7,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:maplibre_gl_native/src/ios/ios_plugin.dart';
+import 'package:maplibre_gl_native/src/darwin/darwin_plugin.dart';
 import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
@@ -21,14 +21,15 @@ const ringSlotCount = 3;
 const _recycleInterval = Duration(milliseconds: 4);
 
 final class DarwinPlatform implements NativePlatform {
-  /// The C library needs no setup on iOS.
+  /// The C library needs no setup on iOS and macOS.
   @override
   void initialize() {}
 
   /// `<Application Support>/<bundle id>/.mapbox/cache.db`, the file of
-  /// `MLNOfflineStorage` in MapLibre iOS.
+  /// `MLNOfflineStorage` in MapLibre iOS. macOS keeps the same layout, inside
+  /// the app's container when it is sandboxed.
   @override
-  late final String databasePath = IosPlugin.databasePath();
+  late final String databasePath = DarwinPlugin.databasePath();
 
   /// Null: a session attached without a device renders through Metal on a
   /// device of its own, also an offscreen snapshot.
@@ -83,7 +84,7 @@ final class HeldFrames<F> {
 /// copy, so that frame stays acquired, and a frame it replaced is released
 /// once Flutter no longer samples its slot.
 final class _IoSurfaceRingTarget extends FrameTarget {
-  _IoSurfaceRingTarget() : _textureId = IosPlugin.createTexture();
+  _IoSurfaceRingTarget() : _textureId = DarwinPlugin.createTexture();
 
   /// The registered texture, which changes when the map wakes.
   int _textureId;
@@ -147,7 +148,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
     final int slot;
     try {
       slot = frame.withIoSurface((view) {
-        IosPlugin.presentTexture(
+        DarwinPlugin.presentTexture(
           _textureId,
           ring: _ring,
           slot: view.slot,
@@ -165,7 +166,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   }
 
   void _releaseFree() =>
-      _held.releaseFree((slot) => IosPlugin.slotInUse(_textureId, slot));
+      _held.releaseFree((slot) => DarwinPlugin.slotInUse(_textureId, slot));
 
   /// Checks for free slots while every slot is held, as MapLibre then waits
   /// for one to render the next frame. With a slot free, the next present
@@ -200,7 +201,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   @override
   void restoreTexture() {
     if (_registered) return;
-    _textureId = IosPlugin.createTexture();
+    _textureId = DarwinPlugin.createTexture();
     _registered = true;
   }
 
@@ -213,6 +214,6 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   void _disposeTexture() {
     if (!_registered) return;
     _registered = false;
-    IosPlugin.disposeTexture(_textureId);
+    DarwinPlugin.disposeTexture(_textureId);
   }
 }

@@ -9,7 +9,7 @@ abstract interface class NativePlatform {
   /// The platform of this process.
   static final NativePlatform current = switch (defaultTargetPlatform) {
     TargetPlatform.android => AndroidPlatform(),
-    TargetPlatform.iOS => DarwinPlatform(),
+    TargetPlatform.iOS || TargetPlatform.macOS => DarwinPlatform(),
     final other => throw UnsupportedError(
       'maplibre_gl_native does not run on $other yet.',
     ),
@@ -18,7 +18,9 @@ abstract interface class NativePlatform {
   /// Whether the engine runs on [platform].
   static bool supports(TargetPlatform platform) =>
       !kIsWeb &&
-      (platform == TargetPlatform.android || platform == TargetPlatform.iOS);
+      (platform == TargetPlatform.android ||
+          platform == TargetPlatform.iOS ||
+          platform == TargetPlatform.macOS);
 
   /// Prepares the C library, once per process, before the first runtime.
   void initialize();

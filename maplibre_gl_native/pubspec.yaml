@@ -33,3 +33,7 @@ flutter:
         pluginClass: MapLibreGlNativePlugin
       ios:
         pluginClass: MapLibreGlNativePlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: MapLibreGlNativePlugin
+        sharedDarwinSource: true
