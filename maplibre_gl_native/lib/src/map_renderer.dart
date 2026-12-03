@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:maplibre_gl_native/src/android/android_surface.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 
@@ -11,9 +12,9 @@ enum FramePacing {
   /// Android). Dart only drains the results.
   library,
 
-  /// Dart: it demands the next frame each time one finished, and the demand
-  /// waits for a newer map update. Every frame takes a turn on the UI
-  /// isolate.
+  /// Dart: it demands the next frame each time one finished, at most once
+  /// per display refresh, and the demand waits for a newer map update. Every
+  /// frame takes a turn on the UI isolate.
   dartDemand,
 }
 
@@ -99,6 +100,12 @@ final class MapRenderer {
   int? _pendingToken;
   var _nextToken = 1;
 
+  /// When the last demand went out, on [_clock], and the timer that holds
+  /// the next one back until a display refresh has passed.
+  final _clock = Stopwatch()..start();
+  Duration? _lastDemandAt;
+  Timer? _capTimer;
+
   static Future<MapRenderer> create({
     required LogicalExtent extent,
     required FramePacing pacing,
@@ -172,8 +179,31 @@ final class MapRenderer {
     (extent.height * extent.scaleFactor).round().clamp(1, 16384),
   );
 
+  /// The time between two refreshes of the display that shows the map.
+  static Duration get _refreshInterval {
+    final rate = SchedulerBinding.instance.platformDispatcher.displays
+        .map((display) => display.refreshRate)
+        .firstWhere((rate) => rate > 0, orElse: () => 60);
+    return Duration(microseconds: (1e6 / rate).round());
+  }
+
+  /// Arms a demand for the map's next update, but not sooner than one
+  /// display refresh after the last one: a demand renders as soon as the map
+  /// changes, so during an animation an uncapped loop renders far more frames
+  /// than the display shows, and Flutter drops all but the newest.
   void _demandFrame() {
-    if (_disposed || _pendingToken != null) return;
+    if (_disposed || _pendingToken != null || _capTimer != null) return;
+    final now = _clock.elapsed;
+    // A little early, so timer jitter doesn't push every frame past a vsync.
+    final minimum = _refreshInterval * 0.9;
+    if (_lastDemandAt case final last? when now - last < minimum) {
+      _capTimer = Timer(minimum - (now - last), () {
+        _capTimer = null;
+        _demandFrame();
+      });
+      return;
+    }
+    _lastDemandAt = now;
     final token = _nextToken++;
     _pendingToken = token;
     _session.demandFrame(
@@ -195,7 +225,11 @@ final class MapRenderer {
         demandAgain = true;
         if (result.disposition == RenderResult.targetNotReady) {
           demandAgain = false;
-          Timer(const Duration(milliseconds: 16), _demandFrame);
+          _capTimer?.cancel();
+          _capTimer = Timer(const Duration(milliseconds: 16), () {
+            _capTimer = null;
+            _demandFrame();
+          });
         }
       }
     }
@@ -219,6 +253,7 @@ final class MapRenderer {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _capTimer?.cancel();
     try {
       if (pacing == FramePacing.library) _session.setFramePacing();
       // Unlike abandon(), release() detaches off the UI thread.

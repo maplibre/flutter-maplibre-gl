@@ -21,7 +21,12 @@ export 'src/map_renderer.dart' show FramePacing, FrameStats;
 abstract final class MapLibreGlNative {
   /// Makes every map built from now on render with the FFI engine. Call it
   /// before `runApp()`. Does nothing outside Android.
-  static void use({FramePacing pacing = FramePacing.library}) {
+  ///
+  /// [pacing] defaults to [FramePacing.dartDemand]: on Android the library's
+  /// pacing follows the main thread's looper, which in Flutter also runs Dart,
+  /// so it is no steadier and drops more frames while Dart is busy
+  /// (maplibre/maplibre-native-ffi#1866).
+  static void use({FramePacing pacing = FramePacing.dartDemand}) {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     MapLibrePlatform.createInstance = () => FfiMapPlatform(pacing);
   }

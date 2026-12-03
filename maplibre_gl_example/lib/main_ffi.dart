@@ -1,7 +1,7 @@
 // Spike entrypoint for the FFI engine (maplibre_gl_native), Android only.
 //
 //   flutter run -t lib/main_ffi.dart -d <emulator> --profile \
-//     --dart-define=PACING=library   # or dartDemand
+//     --dart-define=PACING=dartDemand   # or library
 //
 // "Run" rotates the camera for a few seconds and prints the frame stats.
 // "UI load" busies the UI isolate for 12 ms of every 16, to see whether the
@@ -12,7 +12,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:maplibre_gl_native/maplibre_gl_native.dart';
 import 'package:material_ui/material_ui.dart';
 
-const _pacing = String.fromEnvironment('PACING', defaultValue: 'library');
+const _pacing = String.fromEnvironment('PACING', defaultValue: 'dartDemand');
 
 void main() {
   MapLibreGlNative.use(
