@@ -69,6 +69,13 @@ object MapLibreGlNativeApi {
     @JvmStatic
     fun applicationContext(): Context = checkNotNull(context) { "maplibre_gl_native is not attached to an engine." }
 
+    /**
+     * The app's files directory, where MapLibre Android keeps its database,
+     * `mbgl-offline.db`, which the FFI engine shares.
+     */
+    @JvmStatic
+    fun filesDir(): String = applicationContext().filesDir.absolutePath
+
     /** Creates a texture of [width] x [height] pixels and returns its id. */
     @JvmStatic
     fun createTexture(

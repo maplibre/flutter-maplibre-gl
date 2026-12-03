@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:maplibre_gl_native/src/android/android_surface.dart';
+import 'package:maplibre_gl_native/src/native_runtimes.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 
 /// Who decides when the map renders a frame.
@@ -123,7 +124,7 @@ final class MapRenderer {
     final texture = AndroidSurfaceTexture(width, height);
     MapRenderer? renderer;
     final early = <RuntimeEvent>[];
-    final runtime = RuntimeHandle.create();
+    final runtime = await NativeRuntimes.create();
     await runtime.setEventHandler(
       RuntimeEventHandler(
         callback: (events) {
@@ -314,7 +315,7 @@ final class MapRenderer {
         await _session.release();
       }
       await map.release();
-      await runtime.release();
+      await NativeRuntimes.release(runtime);
     } on Object catch (error) {
       debugPrint('maplibre_gl_native: dispose failed: $error');
     } finally {

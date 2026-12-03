@@ -13,6 +13,10 @@ final JStaticMethodId _applicationContext = _api.staticMethodId(
   'applicationContext',
   '()Landroid/content/Context;',
 );
+final JStaticMethodId _filesDir = _api.staticMethodId(
+  'filesDir',
+  '()Ljava/lang/String;',
+);
 final JStaticMethodId _createTexture = _api.staticMethodId(
   'createTexture',
   '(JJJ)J',
@@ -144,4 +148,14 @@ final class AndroidSurfaceTexture {
 
   void dispose() =>
       _disposeTexture.call(_api, jvoid.type, [_engineId, textureId]);
+}
+
+/// The app's files directory, where MapLibre Android keeps its database.
+String androidFilesDir() {
+  final dir = _filesDir.call(_api, JString.type, const []);
+  try {
+    return dir.toDartString();
+  } finally {
+    dir.release();
+  }
 }

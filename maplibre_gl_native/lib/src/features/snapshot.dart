@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:maplibre_gl_native/src/features/feature_codec.dart';
 import 'package:maplibre_gl_native/src/features/image_codec.dart';
+import 'package:maplibre_gl_native/src/native_runtimes.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
 /// The size, in logical pixels, of a snapshot asked for at [width] by
@@ -83,7 +84,8 @@ Future<Uint8List> renderSnapshot({
   required double scaleFactor,
   required bool Function() isCurrent,
 }) async {
-  final runtime = mln.RuntimeHandle.create();
+  // The shared database and headers, as MapLibre Android's snapshotter.
+  final runtime = await NativeRuntimes.create();
   mln.MapHandle? map;
   mln.RenderSessionHandle? session;
   try {
@@ -152,7 +154,7 @@ Future<void> _release(
   try {
     await session?.release();
     await map?.release();
-    await runtime.release();
+    await NativeRuntimes.release(runtime);
   } on Exception catch (error) {
     debugPrint('maplibre_gl_native: snapshot release failed: $error');
   }
