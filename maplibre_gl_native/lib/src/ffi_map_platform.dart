@@ -1,19 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Point;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/map_gestures.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
+/// The error code every platform answers for an invalid argument.
+const _invalidArgument = 'INVALID_ARGUMENT';
+
 /// The maplibre_gl platform of one map on the FFI engine.
 ///
-/// Spike: the map renders, follows gestures, loads its style and takes the
-/// common camera updates. Every member not written yet throws an
-/// [UnimplementedError] through [noSuchMethod].
+/// Implemented so far: the map, its style, the camera and its events,
+/// gestures and their options, taps, screen projections, and the app
+/// lifecycle. Every other member throws an [UnimplementedError] through
+/// [noSuchMethod].
 class FfiMapPlatform extends MapLibrePlatform {
   FfiMapPlatform(this.pacing);
 
@@ -27,6 +34,27 @@ class FfiMapPlatform extends MapLibrePlatform {
 
   final _ready = Completer<MapRenderer>();
   var _disposed = false;
+
+  /// Which gestures move the camera.
+  final gestureFlags = GestureFlags();
+
+  /// The camera of the frame on screen, which widgets over the map follow.
+  final ValueNotifier<mln.Camera?> shownCamera = ValueNotifier(null);
+
+  /// The view of the frame on screen, and its projection once asked for.
+  mln.MapView? _shownView;
+  mln.MapProjectionHandle? _projection;
+
+  var _trackCameraPosition = false;
+  var _gestureMoving = false;
+  var _cameraMoving = false;
+  Timer? _idleTimer;
+
+  /// How long the camera stays still before the move counts as over. A
+  /// still camera renders no frame, so the end of a move is a pause.
+  static const _idleDelay = Duration(milliseconds: 120);
+
+  AppLifecycleListener? _lifecycle;
 
   @override
   Future<void> initPlatform(int id) async {
@@ -48,16 +76,23 @@ class FfiMapPlatform extends MapLibrePlatform {
     mln.LogicalExtent extent,
     Map<String, dynamic> creationParams,
   ) async {
+    final options = Map<String, dynamic>.from(
+      creationParams['options'] as Map? ?? const {},
+    );
+    _applyOptions(options);
     final renderer = await MapRenderer.create(
       extent: extent,
       pacing: pacing,
       setUp: (map) async {
-        if (_positionFromMap(creationParams['initialCameraPosition'])
+        if (CameraCodec.positionFromMap(
+              creationParams['initialCameraPosition'],
+            )
             case final camera?) {
           map.discarding.updateCamera(
-            mln.CameraUpdate(camera: _cameraOptions(camera)),
+            mln.CameraUpdate(camera: CameraCodec.options(camera)),
           );
         }
+        _applyCameraLimits(map, options);
         final style = creationParams['styleString'] as String?;
         if (style != null) _setStyle(map, style);
       },
@@ -66,11 +101,83 @@ class FfiMapPlatform extends MapLibrePlatform {
       await renderer.dispose();
       return;
     }
-    renderer.onEvent = _onEvent;
+    renderer
+      ..onEvent = _onEvent
+      ..onFrame = _onFrame;
     _renderer = renderer;
+    _lifecycle = AppLifecycleListener(
+      onHide: () => renderer.setAsleep(asleep: true),
+      onShow: () => renderer.setAsleep(asleep: false),
+    );
     live.add(this);
     _ready.complete(renderer);
   }
+
+  // Options ------------------------------------------------------------------
+
+  void _applyOptions(Map<String, dynamic> options) {
+    gestureFlags.apply(options);
+    if (options['trackCameraPosition'] case final bool track) {
+      _trackCameraPosition = track;
+    }
+  }
+
+  /// Applies `cameraTargetBounds` and `minMaxZoomPreference`, when the
+  /// options carry them. Bounds count as a camera change for MapLibre Native,
+  /// so they are only sent when asked for.
+  static void _applyCameraLimits(
+    mln.MapHandle map,
+    Map<String, dynamic> options,
+  ) {
+    final hasBounds = options.containsKey('cameraTargetBounds');
+    final hasZoom = options.containsKey('minMaxZoomPreference');
+    if (!hasBounds && !hasZoom) return;
+    mln.LatLngBounds? bounds;
+    var unbounded = false;
+    if (options['cameraTargetBounds'] case final List<dynamic> target) {
+      // CameraTargetBounds.toJson() is [bounds or null]; null is unbounded,
+      // which also lets the map cross the antimeridian.
+      final entry = target.isEmpty ? null : target.first;
+      if (entry case [final List<dynamic> sw, final List<dynamic> ne]) {
+        bounds = mln.LatLngBounds(
+          southwest: CameraCodec.latLng(_latLng(sw)),
+          northeast: CameraCodec.latLng(_latLng(ne)),
+        );
+      } else {
+        unbounded = true;
+      }
+    }
+    double? minZoom;
+    double? maxZoom;
+    if (options['minMaxZoomPreference'] case [final min, final max]) {
+      minZoom = (min as num?)?.toDouble() ?? 0;
+      maxZoom = (max as num?)?.toDouble() ?? 25.5;
+    }
+    map.discarding.setBounds(
+      mln.BoundOptions(
+        bounds: bounds,
+        unbounded: unbounded,
+        minZoom: minZoom,
+        maxZoom: maxZoom,
+      ),
+    );
+  }
+
+  static LatLng _latLng(List<dynamic> json) =>
+      LatLng((json[0] as num).toDouble(), (json[1] as num).toDouble());
+
+  @override
+  Future<CameraPosition?> updateMapOptions(
+    Map<String, dynamic> optionsUpdate,
+  ) async {
+    _applyOptions(optionsUpdate);
+    final renderer = await _ready.future;
+    _applyCameraLimits(renderer.map, optionsUpdate);
+    final camera = shownCamera.value;
+    return camera == null ? null : CameraCodec.position(camera);
+  }
+
+  // Style --------------------------------------------------------------------
 
   static void _setStyle(mln.MapHandle map, String style) {
     final trimmed = style.trimLeft();
@@ -81,139 +188,322 @@ class FfiMapPlatform extends MapLibrePlatform {
     }
   }
 
+  @override
+  Future<void> setStyle(String styleString) async {
+    final renderer = await _ready.future;
+    _setStyle(renderer.map, styleString);
+  }
+
+  @override
+  Future<List<dynamic>> getLayerIds() async {
+    final renderer = await _ready.future;
+    final layers = await renderer.map.listStyleLayers();
+    return [for (final layer in layers) layer.id];
+  }
+
+  @override
+  Future<List<dynamic>> getSourceIds() async {
+    final renderer = await _ready.future;
+    final sources = await renderer.map.listStyleSources();
+    return [for (final source in sources) source.id];
+  }
+
+  // Events -------------------------------------------------------------------
+
   void _onEvent(mln.RuntimeEvent event) {
     switch (event.type) {
       case mln.RuntimeEventType.mapStyleLoaded:
         onMapStyleLoadedPlatform(null);
       case mln.RuntimeEventType.mapIdle:
         onMapIdlePlatform(null);
-      case mln.RuntimeEventType.mapCameraDidChange:
-        unawaited(_reportCamera());
       case mln.RuntimeEventType.mapLoadingFailed:
         debugPrint('maplibre_gl_native: loading failed: ${event.message}');
     }
   }
 
-  Future<void> _reportCamera() async {
-    final renderer = _renderer;
-    if (renderer == null || _disposed) return;
-    final result = await renderer.map.getCamera();
+  /// Follows the camera through the frames that reach the screen: a move
+  /// starts with the first frame whose camera changed and ends once the
+  /// camera stays still for [_idleDelay] and no gesture holds it.
+  void _onFrame(mln.RenderFrameResult frame) {
     if (_disposed) return;
-    onCameraIdlePlatform(_cameraPosition(result.camera));
+    _shownView = frame.view;
+    _projection?.release();
+    _projection = null;
+    final camera = frame.view.camera;
+    if (camera == shownCamera.value) return;
+    final first = shownCamera.value == null;
+    shownCamera.value = camera;
+    if (first) return;
+    if (!_cameraMoving) {
+      _cameraMoving = true;
+      onCameraMoveStartedPlatform(
+        _gestureMoving
+            ? CameraMoveReason.gesture
+            : CameraMoveReason.programmatic,
+      );
+    }
+    if (_trackCameraPosition) {
+      onCameraMovePlatform(CameraCodec.position(camera));
+    }
+    _armIdle();
   }
 
-  static CameraPosition _cameraPosition(mln.Camera camera) => CameraPosition(
-    target: LatLng(camera.center.latitude, camera.center.longitude),
-    zoom: camera.zoom,
-    bearing: camera.bearing,
-    tilt: camera.pitch,
-  );
+  void _armIdle() {
+    _idleTimer?.cancel();
+    _idleTimer = Timer(_idleDelay, () {
+      if (_disposed || !_cameraMoving || _gestureMoving) return;
+      _cameraMoving = false;
+      final camera = shownCamera.value;
+      onCameraIdlePlatform(
+        camera == null ? null : CameraCodec.position(camera),
+      );
+    });
+  }
 
-  /// `CameraPosition.fromMap` is for tests only, so the spike reads the map
-  /// that `CameraPosition.toMap` writes itself.
-  static CameraPosition? _positionFromMap(Object? json) {
-    if (json is! Map) return null;
-    final target = json['target'] as List<dynamic>;
-    return CameraPosition(
-      target: LatLng(
-        (target[0] as num).toDouble(),
-        (target[1] as num).toDouble(),
-      ),
-      zoom: (json['zoom'] as num?)?.toDouble() ?? 0,
-      bearing: (json['bearing'] as num?)?.toDouble() ?? 0,
-      tilt: (json['tilt'] as num?)?.toDouble() ?? 0,
+  void _onGestureStart() => _gestureMoving = true;
+
+  void _onGestureEnd() {
+    _gestureMoving = false;
+    if (_cameraMoving) _armIdle();
+  }
+
+  void _onTap(Offset point) => onMapClickPlatform(_pointEvent(point));
+
+  void _onLongPress(Offset point) => onMapLongClickPlatform(_pointEvent(point));
+
+  Map<String, dynamic> _pointEvent(Offset point) => {
+    'point': Point<double>(point.dx, point.dy),
+    'latLng': CameraCodec.fromLatLng(
+      _projectionOf().latLngForPixel(mln.ScreenPoint(x: point.dx, y: point.dy)),
+    ),
+  };
+
+  // Camera -------------------------------------------------------------------
+
+  /// The projection of the frame on screen, or of the map's latest view
+  /// before the first frame.
+  mln.MapProjectionHandle _projectionOf() {
+    final renderer = _renderer;
+    if (renderer == null) {
+      throw StateError('maplibre_gl_native: the map is not created yet.');
+    }
+    return _projection ??= renderer.map.projectionCreate(
+      view: _shownView ?? renderer.map.getSnapshot().view,
     );
   }
 
-  static mln.CameraOptions _cameraOptions(CameraPosition position) =>
-      mln.CameraOptions(
-        center: mln.LatLng(
-          latitude: position.target.latitude,
-          longitude: position.target.longitude,
+  Future<mln.CameraOptions> _target(
+    MapRenderer renderer,
+    CameraUpdate update,
+  ) async {
+    final current = (await renderer.map.getCamera()).camera;
+    final extent = renderer.extent;
+    return CameraCodec.target(
+      update,
+      current: current,
+      viewCenter: mln.ScreenPoint(x: extent.width / 2, y: extent.height / 2),
+      fitBounds: (bounds, padding) => renderer.map.cameraForLatLngBounds(
+        bounds,
+        fitOptions: mln.CameraFitOptions(
+          padding: padding,
+          bearing: current.bearing,
+          pitch: current.pitch,
         ),
-        zoom: position.zoom,
-        bearing: position.bearing,
-        pitch: position.tilt,
-      );
-
-  /// The common camera updates; the rest come with the full codec.
-  Future<mln.CameraOptions?> _target(CameraUpdate update) async {
-    final json = update.toJson() as List<dynamic>;
-    final current = (await _renderer!.map.getCamera()).camera;
-    final zoom = current.zoom;
-    mln.LatLng latLng(Object? value) {
-      final list = value! as List<dynamic>;
-      return mln.LatLng(
-        latitude: (list[0] as num).toDouble(),
-        longitude: (list[1] as num).toDouble(),
-      );
-    }
-
-    return switch (json) {
-      ['newCameraPosition', final Map<dynamic, dynamic> position] =>
-        _cameraOptions(_positionFromMap(position)!),
-      ['newLatLng', final target] => mln.CameraOptions(center: latLng(target)),
-      ['newLatLngZoom', final target, final num z] => mln.CameraOptions(
-        center: latLng(target),
-        zoom: z.toDouble(),
       ),
-      ['zoomIn'] => mln.CameraOptions(zoom: zoom + 1),
-      ['zoomOut'] => mln.CameraOptions(zoom: zoom - 1),
-      ['zoomTo', final num z] => mln.CameraOptions(zoom: z.toDouble()),
-      ['zoomBy', final num by, ...] => mln.CameraOptions(
-        zoom: zoom + by.toDouble(),
-      ),
-      ['bearingTo', final num b] => mln.CameraOptions(bearing: b.toDouble()),
-      ['tiltTo', final num t] => mln.CameraOptions(pitch: t.toDouble()),
-      _ => null,
-    };
+      latLngAt: _projectionOf().latLngForPixel,
+    );
   }
 
-  Future<bool?> _updateCamera(
+  /// Moves the camera, and answers true once it arrives or false when
+  /// another move cuts it short, as the Android and iOS SDKs do.
+  Future<bool> _updateCamera(
     CameraUpdate update,
-    mln.CameraUpdateMode mode,
+    mln.CameraUpdateMode mode, {
     Duration? duration,
-  ) async {
+    CameraAnimationInterpolation? interpolation,
+  }) async {
     final renderer = await _ready.future;
-    final camera = await _target(update);
-    if (camera == null) {
-      throw UnimplementedError(
-        'maplibre_gl_native: camera update ${update.toJson()} is not '
-        'supported yet.',
-      );
+    final camera = await _target(renderer, update);
+    if (mode == mln.CameraUpdateMode.jump) {
+      await renderer.map.updateCamera(mln.CameraUpdate(camera: camera));
+      return true;
     }
+    final ended = Completer<bool>();
     await renderer.map.updateCamera(
       mln.CameraUpdate(
         mode: mode,
         camera: camera,
         animation: mln.AnimationOptions(
           durationMs: duration?.inMilliseconds.toDouble(),
+          easing: CameraCodec.easing(interpolation),
+          endHandler: mln.CameraTransitionHandler(
+            callback: (end) {
+              if (!ended.isCompleted) {
+                ended.complete(
+                  end.outcome == mln.CameraTransitionOutcome.completed,
+                );
+              }
+            },
+          ),
         ),
       ),
     );
-    return true;
+    return ended.future;
   }
 
   @override
   Future<bool?> moveCamera(CameraUpdate cameraUpdate) =>
-      _updateCamera(cameraUpdate, mln.CameraUpdateMode.jump, null);
+      _updateCamera(cameraUpdate, mln.CameraUpdateMode.jump);
 
+  /// A flight, as `MapLibreMap.animateCamera` is on Android.
   @override
   Future<bool?> animateCamera(
     CameraUpdate cameraUpdate, {
     Duration? duration,
-  }) => _updateCamera(cameraUpdate, mln.CameraUpdateMode.ease, duration);
+  }) => _updateCamera(
+    cameraUpdate,
+    mln.CameraUpdateMode.fly,
+    duration: duration,
+  );
 
   @override
-  Future<CameraPosition?> updateMapOptions(
-    Map<String, dynamic> optionsUpdate,
-  ) async => null;
+  Future<bool> easeCamera(
+    CameraUpdate cameraUpdate, {
+    Duration? duration,
+    CameraAnimationInterpolation? interpolation,
+  }) => _updateCamera(
+    cameraUpdate,
+    mln.CameraUpdateMode.ease,
+    duration: duration,
+    interpolation: interpolation,
+  );
+
+  @override
+  Future<CameraPosition?> queryCameraPosition() async {
+    final renderer = await _ready.future;
+    return CameraCodec.position((await renderer.map.getCamera()).camera);
+  }
+
+  @override
+  Future<LatLngBounds> getVisibleRegion() async {
+    await _ready.future;
+    final projection = _projectionOf();
+    final view = _shownView;
+    final width = view?.extent.width.toDouble() ?? 0;
+    final height = view?.extent.height.toDouble() ?? 0;
+    final corners = projection.latLngsForPixels([
+      const mln.ScreenPoint(),
+      mln.ScreenPoint(x: width),
+      mln.ScreenPoint(y: height),
+      mln.ScreenPoint(x: width, y: height),
+    ]);
+    double min(Iterable<double> v) => v.reduce((a, b) => a < b ? a : b);
+    double max(Iterable<double> v) => v.reduce((a, b) => a > b ? a : b);
+    final lats = corners.map((c) => c.latitude);
+    final lngs = corners.map((c) => c.longitude);
+    return LatLngBounds(
+      southwest: LatLng(min(lats), min(lngs)),
+      northeast: LatLng(max(lats), max(lngs)),
+    );
+  }
+
+  /// Eases the camera to show the bounds, and answers once the move started,
+  /// as on Android, iOS and web.
+  @override
+  Future<void> setCameraBounds({
+    required double west,
+    required double north,
+    required double south,
+    required double east,
+    required int padding,
+  }) async {
+    if (![west, north, south, east].every((v) => v.isFinite)) {
+      throw PlatformException(
+        code: _invalidArgument,
+        message: 'Latitude and longitude must be finite numbers.',
+      );
+    }
+    if (north.abs() > 90 || south.abs() > 90) {
+      throw PlatformException(
+        code: _invalidArgument,
+        message: 'Latitude must be within -90 and 90.',
+      );
+    }
+    final p = padding.toDouble();
+    unawaited(
+      _updateCamera(
+        CameraUpdate.newLatLngBounds(
+          LatLngBounds(
+            southwest: LatLng(south, west),
+            northeast: LatLng(north, east),
+          ),
+          left: p,
+          top: p,
+          right: p,
+          bottom: p,
+        ),
+        mln.CameraUpdateMode.ease,
+        duration: const Duration(milliseconds: 200),
+      ),
+    );
+  }
+
+  @override
+  Future<Point<num>> toScreenLocation(LatLng latLng) async =>
+      (await toScreenLocationBatch([latLng])).single;
+
+  @override
+  Future<List<Point<num>>> toScreenLocationBatch(
+    Iterable<LatLng> latLngs,
+  ) async {
+    await _ready.future;
+    final list = latLngs.toList();
+    if (!list.every((l) => l.latitude.isFinite && l.longitude.isFinite)) {
+      throw PlatformException(
+        code: _invalidArgument,
+        message: 'Latitude and longitude must be finite numbers.',
+      );
+    }
+    final points = _projectionOf().pixelsForLatLngs(
+      [for (final l in list) CameraCodec.latLng(l)],
+    );
+    return [for (final p in points) Point<num>(p.x, p.y)];
+  }
+
+  @override
+  Future<LatLng> toLatLng(Point<num> screenLocation) async {
+    await _ready.future;
+    final x = screenLocation.x.toDouble();
+    final y = screenLocation.y.toDouble();
+    if (!x.isFinite || !y.isFinite) {
+      throw PlatformException(
+        code: _invalidArgument,
+        message: 'Screen coordinates must be finite numbers.',
+      );
+    }
+    return CameraCodec.fromLatLng(
+      _projectionOf().latLngForPixel(mln.ScreenPoint(x: x, y: y)),
+    );
+  }
+
+  @override
+  Future<double> getMetersPerPixelAtLatitude(double latitude) async {
+    await _ready.future;
+    return _projectionOf().metersPerPixelAtLatitude(latitude);
+  }
+
+  // Lifecycle ----------------------------------------------------------------
 
   @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
     live.remove(this);
+    _idleTimer?.cancel();
+    _lifecycle?.dispose();
+    _projection?.release();
+    _projection = null;
+    shownCamera.dispose();
     unawaited(_renderer?.dispose());
     _renderer = null;
     super.dispose();
@@ -286,10 +576,16 @@ class _FfiMapViewState extends State<_FfiMapView> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _ensureCreated(size);
       });
-      final renderer = widget.platform.renderer;
+      final platform = widget.platform;
+      final renderer = platform.renderer;
       if (renderer == null) return const SizedBox.expand();
       return MapGestures(
         map: renderer.map,
+        flags: platform.gestureFlags,
+        onTap: platform._onTap,
+        onLongPress: platform._onLongPress,
+        onGestureStart: platform._onGestureStart,
+        onGestureEnd: platform._onGestureEnd,
         child: Texture(textureId: renderer.textureId),
       );
     },

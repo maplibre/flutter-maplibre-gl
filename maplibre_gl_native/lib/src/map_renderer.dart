@@ -93,6 +93,9 @@ final class MapRenderer {
   /// Runtime events of this map, on the UI isolate.
   void Function(RuntimeEvent event)? onEvent;
 
+  /// Each rendered frame, with the view it drew, once its result is drained.
+  void Function(RenderFrameResult frame)? onFrame;
+
   int get textureId => _texture.textureId;
   LogicalExtent get extent => _extent;
 
@@ -192,7 +195,9 @@ final class MapRenderer {
   /// changes, so during an animation an uncapped loop renders far more frames
   /// than the display shows, and Flutter drops all but the newest.
   void _demandFrame() {
-    if (_disposed || _pendingToken != null || _capTimer != null) return;
+    if (_disposed || _asleep || _pendingToken != null || _capTimer != null) {
+      return;
+    }
     final now = _clock.elapsed;
     // A little early, so timer jitter doesn't push every frame past a vsync.
     final minimum = _refreshInterval * 0.9;
@@ -212,11 +217,12 @@ final class MapRenderer {
   }
 
   void _drainFrames() {
-    if (_disposed) return;
+    if (_disposed || _asleep) return;
     var demandAgain = false;
     for (final result in _session.drainFrameResults()) {
       if (result.disposition == RenderResult.rendered) {
         stats._onRendered();
+        onFrame?.call(result);
       } else {
         stats.skipped++;
       }
@@ -236,10 +242,52 @@ final class MapRenderer {
     if (demandAgain) _demandFrame();
   }
 
+  /// Session changes run one after the other, in the order they were asked.
+  Future<void> _queue = Future.value();
+
+  Future<void> _enqueue(Future<void> Function() action) {
+    final result = _queue.then((_) => action());
+    _queue = result.catchError((Object error) {
+      debugPrint('maplibre_gl_native: $error');
+    });
+    return result;
+  }
+
+  var _asleep = false;
+  var _wantAsleep = false;
+
+  /// Puts the map to sleep while the app is hidden, or wakes it. Asleep, the
+  /// session is released, which frees the renderer's GPU memory; the map keeps
+  /// its style, sources and camera, and a new session attaches on wake. The
+  /// last call wins.
+  void setAsleep({required bool asleep}) {
+    _wantAsleep = asleep;
+    unawaited(
+      _enqueue(() async {
+        if (_disposed || _wantAsleep == _asleep) return;
+        if (_wantAsleep) {
+          _asleep = true;
+          _capTimer?.cancel();
+          _capTimer = null;
+          _pendingToken = null;
+          if (pacing == FramePacing.library) _session.setFramePacing();
+          await _session.release();
+        } else {
+          _asleep = false;
+          await _attach();
+        }
+      }),
+    );
+  }
+
   /// Sizes the texture and the session. A new Surface moves the session.
-  Future<void> resize(LogicalExtent extent) async {
+  Future<void> resize(LogicalExtent extent) => _enqueue(() => _resize(extent));
+
+  Future<void> _resize(LogicalExtent extent) async {
     if (_disposed || extent == _extent) return;
     _extent = extent;
+    // A sleeping map attaches at the new extent when it wakes.
+    if (_asleep) return;
     final (width, height) = _physical(extent);
     if (_texture.resize(width, height)) {
       await _texture.withWindow(
@@ -254,10 +302,13 @@ final class MapRenderer {
     if (_disposed) return;
     _disposed = true;
     _capTimer?.cancel();
+    await _queue;
     try {
-      if (pacing == FramePacing.library) _session.setFramePacing();
-      // Unlike abandon(), release() detaches off the UI thread.
-      await _session.release();
+      if (!_asleep) {
+        if (pacing == FramePacing.library) _session.setFramePacing();
+        // Unlike abandon(), release() detaches off the UI thread.
+        await _session.release();
+      }
       await map.release();
       await runtime.release();
     } on Object catch (error) {

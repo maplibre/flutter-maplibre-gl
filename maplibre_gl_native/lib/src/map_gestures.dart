@@ -5,24 +5,67 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 
+/// Which gestures move the camera, from the `MapLibreMap` options. Read at
+/// each step, so a change applies from the next one.
+final class GestureFlags {
+  bool scroll = true;
+  bool zoom = true;
+  bool rotate = true;
+  bool tilt = true;
+  bool doubleClickZoom = true;
+
+  /// Applies the gesture keys of a maplibre_gl options map.
+  void apply(Map<String, dynamic> options) {
+    void set(String key, void Function(bool value) setter) {
+      if (options[key] case final bool value) setter(value);
+    }
+
+    set('scrollGesturesEnabled', (v) => scroll = v);
+    set('zoomGesturesEnabled', (v) => zoom = v);
+    set('rotateGesturesEnabled', (v) => rotate = v);
+    set('tiltGesturesEnabled', (v) => tilt = v);
+    set('doubleClickZoomEnabled', (v) => doubleClickZoom = v);
+  }
+}
+
 /// Recognizes the map's gestures in Flutter and hands each step to the map's
 /// native gesture recognizer as a camera delta.
 ///
 /// Recognition stays in Flutter so the gesture arena, widgets over the map
 /// and annotation dragging keep working; the native recognizer does the
 /// release glide, the snap to north and the easing of discrete zooms.
-///
-/// Spike scope: one-finger pan, pinch zoom and twist rotation, double tap
-/// zoom. The gesture flags of `MapLibreMap` and tilt come later.
 class MapGestures extends StatefulWidget {
-  const MapGestures({required this.map, required this.child, super.key});
+  const MapGestures({
+    required this.map,
+    required this.flags,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.onGestureStart,
+    this.onGestureEnd,
+    super.key,
+  });
 
   final MapHandle map;
+  final GestureFlags flags;
   final Widget child;
+
+  /// A tap or long press at a point of the map, in logical pixels.
+  final void Function(Offset point)? onTap;
+  final void Function(Offset point)? onLongPress;
+
+  /// A pointer gesture starts moving the camera, or ends, glide included.
+  final VoidCallback? onGestureStart;
+  final VoidCallback? onGestureEnd;
 
   @override
   State<MapGestures> createState() => _MapGesturesState();
 }
+
+/// What a two-finger gesture turned out to be. A vertical drag of two
+/// fingers side by side tilts, as on MapLibre Android; anything else pans,
+/// pinches and twists.
+enum _TwoFingerMode { undecided, transform, tilt }
 
 class _MapGesturesState extends State<MapGestures> {
   late final GestureRecognizerHandle _recognizer = widget.map
@@ -34,9 +77,19 @@ class _MapGesturesState extends State<MapGestures> {
 
   double _lastScale = 1;
   double _lastRotation = 0;
+  Offset _twoFingerTravel = Offset.zero;
+  _TwoFingerMode _mode = _TwoFingerMode.undecided;
   Timer? _tickTimer;
   var _frameTickScheduled = false;
   Offset? _doubleTapAt;
+
+  /// Whether a gesture or its glide is moving the camera, and whether
+  /// fingers are still on the map.
+  var _moving = false;
+  var _pointersDown = false;
+
+  /// Degrees of pitch per logical pixel of a two-finger vertical drag.
+  static const _tiltPerPixel = 0.25;
 
   @override
   void dispose() {
@@ -49,7 +102,7 @@ class _MapGesturesState extends State<MapGestures> {
       _schedule(_recognizer.handle(input, _now));
 
   /// Ticks the recognizer when its last result asks for it: on the next
-  /// display frame, or at a time.
+  /// display frame, or at a time. Without a next tick the move is over.
   void _schedule(GestureResult result) {
     if (!mounted) return;
     switch (result.nextTick) {
@@ -71,34 +124,78 @@ class _MapGesturesState extends State<MapGestures> {
             if (mounted) _schedule(_recognizer.tick(_now));
           },
         );
+      default:
+        if (_moving && !_pointersDown && !_frameTickScheduled) {
+          _moving = false;
+          widget.onGestureEnd?.call();
+        }
     }
+  }
+
+  void _start() {
+    if (_moving) return;
+    _moving = true;
+    widget.onGestureStart?.call();
   }
 
   static ScreenPoint _point(Offset offset) =>
       ScreenPoint(x: offset.dx, y: offset.dy);
 
   void _onScaleStart(ScaleStartDetails details) {
+    _pointersDown = true;
     _lastScale = 1;
     _lastRotation = 0;
+    _twoFingerTravel = Offset.zero;
+    _mode = _TwoFingerMode.undecided;
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
-    final zoom = details.pointerCount > 1
+    final flags = widget.flags;
+    final twoFingers = details.pointerCount > 1;
+    if (twoFingers && _mode == _TwoFingerMode.undecided) {
+      _twoFingerTravel += details.focalPointDelta;
+      final pinched = (details.scale - 1).abs() > 0.05;
+      final twisted = details.rotation.abs() > 0.1;
+      if (pinched || twisted) {
+        _mode = _TwoFingerMode.transform;
+      } else if (_twoFingerTravel.distance > 16) {
+        final vertical =
+            _twoFingerTravel.dy.abs() > 2 * _twoFingerTravel.dx.abs();
+        _mode = vertical && flags.tilt
+            ? _TwoFingerMode.tilt
+            : _TwoFingerMode.transform;
+      } else {
+        return;
+      }
+    }
+    if (twoFingers && _mode == _TwoFingerMode.tilt) {
+      _start();
+      _handle(
+        GestureInputDelta(
+          GestureDelta(pitch: -details.focalPointDelta.dy * _tiltPerPixel),
+        ),
+      );
+      return;
+    }
+    final zoom = twoFingers && flags.zoom
         ? math.log(details.scale / _lastScale) / math.ln2
         : 0.0;
     // Twisting the fingers clockwise turns the map with them, which turns
     // the camera's bearing the other way.
-    final bearing = details.pointerCount > 1
+    final bearing = twoFingers && flags.rotate
         ? -(details.rotation - _lastRotation) * 180 / math.pi
         : 0.0;
     _lastScale = details.scale;
     _lastRotation = details.rotation;
+    final pan = flags.scroll ? details.focalPointDelta : Offset.zero;
+    if (pan == Offset.zero && zoom == 0 && bearing == 0) return;
+    _start();
     _handle(
       GestureInputDelta(
         GestureDelta(
           hasAnchor: true,
           anchor: _point(details.localFocalPoint),
-          pan: _point(details.focalPointDelta),
+          pan: _point(pan),
           zoom: zoom,
           bearing: bearing,
         ),
@@ -107,12 +204,14 @@ class _MapGesturesState extends State<MapGestures> {
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond;
+    _pointersDown = details.pointerCount > 0;
+    if (!_moving) return;
+    final fling = widget.flags.scroll && details.pointerCount == 0;
     _handle(
       GestureInputDeltaEnd(
         GestureDeltaEnd(
-          hasFling: details.pointerCount == 0,
-          fling: GestureFling(pan: _point(velocity)),
+          hasFling: fling,
+          fling: GestureFling(pan: _point(details.velocity.pixelsPerSecond)),
         ),
       ),
     );
@@ -120,7 +219,10 @@ class _MapGesturesState extends State<MapGestures> {
 
   void _onDoubleTap() {
     final at = _doubleTapAt;
-    if (at == null) return;
+    if (at == null || !widget.flags.zoom || !widget.flags.doubleClickZoom) {
+      return;
+    }
+    _start();
     _handle(
       GestureInputDelta(
         GestureDelta(
@@ -139,6 +241,12 @@ class _MapGesturesState extends State<MapGestures> {
     onScaleStart: _onScaleStart,
     onScaleUpdate: _onScaleUpdate,
     onScaleEnd: _onScaleEnd,
+    onTapUp: widget.onTap == null
+        ? null
+        : (details) => widget.onTap!(details.localPosition),
+    onLongPressStart: widget.onLongPress == null
+        ? null
+        : (details) => widget.onLongPress!(details.localPosition),
     onDoubleTapDown: (details) => _doubleTapAt = details.localPosition,
     onDoubleTap: _onDoubleTap,
     child: widget.child,
