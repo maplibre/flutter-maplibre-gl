@@ -86,7 +86,7 @@ String? _initialExampleSlug() {
 
 Future<void> main() async {
   // `--dart-define=FFI=true` runs every example on the experimental FFI
-  // engine (maplibre_gl_native), Android only.
+  // engine (maplibre_gl_native), on Android and iOS.
   if (const bool.fromEnvironment('FFI')) MapLibreGlNative.use();
   // Deliberately no MapLibreMap.preWarm() here. This app opens on a list of
   // examples, not on a map, so pre-warming would pay for engine start-up that

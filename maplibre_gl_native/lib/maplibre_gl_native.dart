@@ -1,5 +1,5 @@
 /// Experimental engine for maplibre_gl that renders with the MapLibre Native
-/// C API through dart:ffi, on Android only for now.
+/// C API through dart:ffi, on Android and iOS for now.
 ///
 /// ```dart
 /// void main() {
@@ -22,7 +22,7 @@ export 'src/map_renderer.dart' show FramePacing, FrameStats;
 /// Switches maplibre_gl to the FFI engine.
 abstract final class MapLibreGlNative {
   /// Makes every map built from now on render with the FFI engine. Call it
-  /// before `runApp()`. Does nothing outside Android.
+  /// before `runApp()`. Does nothing outside Android and iOS.
   ///
   /// [pacing] defaults to [FramePacing.dartDemand]: on Android the library's
   /// pacing follows the main thread's looper, which in Flutter also runs Dart,
@@ -32,7 +32,7 @@ abstract final class MapLibreGlNative {
     if (!NativePlatform.supports(defaultTargetPlatform)) return;
     MapLibrePlatform.createInstance = () => FfiMapPlatform(pacing);
     // Offline regions, the cache and the HTTP headers, on the same database
-    // file as MapLibre Android.
+    // file as MapLibre Android and iOS.
     MapLibreGlobalPlatform.instance = FfiGlobalPlatform();
   }
 }

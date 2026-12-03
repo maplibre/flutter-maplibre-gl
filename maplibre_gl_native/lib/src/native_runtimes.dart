@@ -12,9 +12,10 @@ import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 /// cache on disk and show downloaded regions.
 abstract final class NativeRuntimes {
   /// The database file, the same one the platform's MapLibre SDK uses
-  /// (`<files dir>/mbgl-offline.db` on Android), so switching between the two
-  /// engines keeps the ambient cache and the offline regions. Both engines
-  /// use schema version 6.
+  /// (`<files dir>/mbgl-offline.db` on Android,
+  /// `<Application Support>/<bundle id>/.mapbox/cache.db` on iOS), so
+  /// switching between the two engines keeps the ambient cache and the
+  /// offline regions. Both engines use schema version 6.
   static String get databasePath => NativePlatform.current.databasePath;
 
   static final Set<RuntimeHandle> _live = {};
