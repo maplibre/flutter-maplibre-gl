@@ -264,6 +264,12 @@ class FfiMapPlatform extends MapLibrePlatform
         onMapIdlePlatform(null);
       case mln.RuntimeEventType.mapLoadingFailed:
         debugPrint('maplibre_gl_native: loading failed: ${event.message}');
+      // Logged as MapLibre Android logs them: a style can't show its labels
+      // without glyphs, or its icons without a sprite.
+      case mln.RuntimeEventType.mapGlyphsError ||
+          mln.RuntimeEventType.mapSpriteError ||
+          mln.RuntimeEventType.mapRenderError:
+        debugPrint('maplibre_gl_native: ${event.type}: ${event.message}');
     }
   }
 
