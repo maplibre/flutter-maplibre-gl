@@ -41,6 +41,10 @@ class FfiMapPlatform extends MapLibrePlatform
   final _ready = Completer<MapRenderer>();
   var _disposed = false;
 
+  /// The Flutter texture of the map, which changes when a sleeping map
+  /// wakes on a platform that gave its texture up.
+  final ValueNotifier<int?> textureId = ValueNotifier(null);
+
   /// Which gestures move the camera.
   final gestureFlags = GestureFlags();
 
@@ -133,7 +137,9 @@ class FfiMapPlatform extends MapLibrePlatform
     }
     renderer
       ..onEvent = _onEvent
-      ..onFrame = _onFrame;
+      ..onFrame = _onFrame
+      ..onTextureChanged = () => textureId.value = renderer.textureId;
+    textureId.value = renderer.textureId;
     _renderer = renderer;
     _lifecycle = AppLifecycleListener(
       onHide: () => renderer.setAsleep(asleep: true),
@@ -602,6 +608,7 @@ class FfiMapPlatform extends MapLibrePlatform
     _projection?.release();
     _projection = null;
     shownCamera.dispose();
+    textureId.dispose();
     ornamentCamera.dispose();
     attributions.dispose();
     ornamentConfig.dispose();
@@ -696,7 +703,11 @@ class _FfiMapViewState extends State<_FfiMapView> {
               update: platform.dragUpdate,
               end: platform.dragEnd,
             ),
-            child: Texture(textureId: renderer.textureId),
+            child: ValueListenableBuilder(
+              valueListenable: platform.textureId,
+              builder: (context, id, _) =>
+                  Texture(textureId: id ?? renderer.textureId),
+            ),
           ),
           ValueListenableBuilder(
             valueListenable: platform.attributions,

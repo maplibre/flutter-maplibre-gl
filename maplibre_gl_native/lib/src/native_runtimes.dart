@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:maplibre_gl_native/src/android/android_surface.dart';
+import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 
 /// What every runtime of the process shares: the database file, the HTTP
@@ -11,20 +11,18 @@ import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 /// with the same cache path share one database in the C library, so maps
 /// cache on disk and show downloaded regions.
 abstract final class NativeRuntimes {
-  /// The database file, the same one MapLibre Android uses
-  /// (`<files dir>/mbgl-offline.db`), so switching between the two engines
-  /// keeps the ambient cache and the offline regions. Both use schema
-  /// version 6.
-  static String get databasePath =>
-      _databasePath ??= '${androidFilesDir()}/mbgl-offline.db';
-  static String? _databasePath;
+  /// The database file, the same one the platform's MapLibre SDK uses
+  /// (`<files dir>/mbgl-offline.db` on Android), so switching between the two
+  /// engines keeps the ambient cache and the offline regions. Both engines
+  /// use schema version 6.
+  static String get databasePath => NativePlatform.current.databasePath;
 
   static final Set<RuntimeHandle> _live = {};
   static Map<String, String> _headers = const {};
 
   /// Creates a runtime on the shared database, with the current headers.
   static Future<RuntimeHandle> create() async {
-    initializeAndroid();
+    NativePlatform.current.initialize();
     final runtime = RuntimeHandle.create(
       options: RuntimeOptions(cachePath: databasePath),
     );

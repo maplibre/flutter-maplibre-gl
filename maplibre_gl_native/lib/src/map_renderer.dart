@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:maplibre_gl_native/src/android/android_surface.dart';
 import 'package:maplibre_gl_native/src/native_runtimes.dart';
+import 'package:maplibre_gl_native/src/platform/frame_target.dart';
+import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 
 /// Who decides when the map renders a frame.
@@ -18,13 +19,6 @@ enum FramePacing {
   /// frame takes a turn on the UI isolate.
   dartDemand,
 }
-
-/// The OpenGL ES device every map renders with, for the life of the process.
-/// OpenGL ES runs on every device Flutter supports; Vulkan 1.1 drivers are
-/// missing or unreliable on many older ones.
-final GpuDeviceHandle _device = GpuDeviceHandle.create(
-  options: GpuDeviceOptions(backend: RenderBackend.openGl),
-);
 
 /// Frame counters of one map, for the pacing comparison.
 final class FrameStats {
@@ -77,14 +71,14 @@ final class MapRenderer {
   MapRenderer._(
     this.runtime,
     this.map,
-    this._texture,
+    this._target,
     this._extent,
     this.pacing,
   );
 
   final RuntimeHandle runtime;
   final MapHandle map;
-  final AndroidSurfaceTexture _texture;
+  final FrameTarget _target;
   final FramePacing pacing;
   LogicalExtent _extent;
   late RenderSessionHandle _session;
@@ -97,7 +91,11 @@ final class MapRenderer {
   /// Each rendered frame, with the view it drew, once its result is drained.
   void Function(RenderFrameResult frame)? onFrame;
 
-  int get textureId => _texture.textureId;
+  int get textureId => _target.textureId;
+
+  /// Called after a wake gave the map a new texture, as on iOS, so the
+  /// `Texture` widget shows the new [textureId].
+  VoidCallback? onTextureChanged;
 
   /// The attached render session, or null while the map sleeps or after
   /// dispose. Feature queries answer from its latest frame.
@@ -119,9 +117,7 @@ final class MapRenderer {
     required FramePacing pacing,
     Future<void> Function(MapHandle map)? setUp,
   }) async {
-    initializeAndroid();
-    final (width, height) = _physical(extent);
-    final texture = AndroidSurfaceTexture(width, height);
+    final target = NativePlatform.current.createTarget(extent);
     MapRenderer? renderer;
     final early = <RuntimeEvent>[];
     final runtime = await NativeRuntimes.create();
@@ -139,7 +135,7 @@ final class MapRenderer {
     );
     final map = runtime.createMap(MapOptions(initialExtent: extent));
     await Future.wait([map.ready, ?setUp?.call(map)]);
-    renderer = MapRenderer._(runtime, map, texture, extent, pacing);
+    renderer = MapRenderer._(runtime, map, target, extent, pacing);
     await renderer._attach();
     // Delivered after the caller had a chance to set onEvent.
     scheduleMicrotask(() => early.forEach(renderer!._onEvent));
@@ -151,14 +147,12 @@ final class MapRenderer {
   }
 
   Future<void> _attach() async {
-    _session = _texture.withWindow(
-      (window) => map.attach(
-        _windowTarget(_extent, window),
-        RenderSessionAttachOptions(
-          driver: RenderDriverKind.coreWorker,
-          frameWake: Wake(callback: _drainFrames),
-        ),
-        device: _device,
+    _session = _target.attach(
+      map,
+      _extent,
+      RenderSessionAttachOptions(
+        driver: RenderDriverKind.coreWorker,
+        frameWake: Wake(callback: _drainFrames),
       ),
     );
     await _session.ready;
@@ -171,21 +165,6 @@ final class MapRenderer {
         _demandFrame();
     }
   }
-
-  static RenderTarget _windowTarget(
-    LogicalExtent extent,
-    NativePointer window,
-  ) => RenderTarget.androidWindow(
-    AndroidWindowTarget(
-      logicalSize: LogicalSize(width: extent.width, height: extent.height),
-      window: window,
-    ),
-  );
-
-  static (int, int) _physical(LogicalExtent extent) => (
-    (extent.width * extent.scaleFactor).round().clamp(1, 16384),
-    (extent.height * extent.scaleFactor).round().clamp(1, 16384),
-  );
 
   /// The time between two refreshes of the display that shows the map.
   static Duration get _refreshInterval {
@@ -223,28 +202,46 @@ final class MapRenderer {
 
   void _drainFrames() {
     if (_disposed || _asleep) return;
-    var demandAgain = false;
-    for (final result in _session.drainFrameResults()) {
+    final session = _session;
+    RenderFrameResult? rendered;
+    var answered = false;
+    var notReady = false;
+    for (final result in session.drainFrameResults()) {
       if (result.disposition == RenderResult.rendered) {
         stats._onRendered();
-        onFrame?.call(result);
+        rendered = result;
       } else {
         stats.skipped++;
       }
       if (pacing == FramePacing.dartDemand && result.token == _pendingToken) {
         _pendingToken = null;
-        demandAgain = true;
-        if (result.disposition == RenderResult.targetNotReady) {
-          demandAgain = false;
-          _capTimer?.cancel();
-          _capTimer = Timer(const Duration(milliseconds: 16), () {
-            _capTimer = null;
-            _demandFrame();
-          });
-        }
+        answered = true;
+        notReady = result.disposition == RenderResult.targetNotReady;
       }
     }
-    if (demandAgain) _demandFrame();
+    if (rendered == null) {
+      if (answered) notReady ? _retryLater() : _demandFrame();
+      return;
+    }
+    final frame = rendered;
+    // The target hands the frame to Flutter before the next one is demanded,
+    // so a ring target never renders into the image on screen.
+    unawaited(
+      _enqueue(() async {
+        if (_disposed || _asleep || !identical(session, _session)) return;
+        if (await _target.present(session)) onFrame?.call(frame);
+      }).whenComplete(() {
+        if (answered) _demandFrame();
+      }),
+    );
+  }
+
+  void _retryLater() {
+    _capTimer?.cancel();
+    _capTimer = Timer(const Duration(milliseconds: 16), () {
+      _capTimer = null;
+      _demandFrame();
+    });
   }
 
   /// Session changes run one after the other, in the order they were asked.
@@ -276,9 +273,13 @@ final class MapRenderer {
           _capTimer = null;
           _pendingToken = null;
           if (pacing == FramePacing.library) _session.setFramePacing();
+          await _target.beforeRelease(_session);
           await _session.release();
+          _target.releaseTexture();
         } else {
           _asleep = false;
+          _target.restoreTexture();
+          onTextureChanged?.call();
           await _attach();
         }
       }),
@@ -293,14 +294,7 @@ final class MapRenderer {
     _extent = extent;
     // A sleeping map attaches at the new extent when it wakes.
     if (_asleep) return;
-    final (width, height) = _physical(extent);
-    if (_texture.resize(width, height)) {
-      await _texture.withWindow(
-        (window) => _session.setTarget(_windowTarget(extent, window)),
-      );
-    } else {
-      await _session.resize(extent);
-    }
+    await _target.resize(_session, extent);
   }
 
   Future<void> dispose() async {
@@ -311,6 +305,7 @@ final class MapRenderer {
     try {
       if (!_asleep) {
         if (pacing == FramePacing.library) _session.setFramePacing();
+        await _target.beforeRelease(_session);
         // Unlike abandon(), release() detaches off the UI thread.
         await _session.release();
       }
@@ -319,7 +314,7 @@ final class MapRenderer {
     } on Object catch (error) {
       debugPrint('maplibre_gl_native: dispose failed: $error');
     } finally {
-      _texture.dispose();
+      _target.dispose();
     }
   }
 }

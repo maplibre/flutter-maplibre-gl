@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:maplibre_gl_native/src/features/feature_codec.dart';
 import 'package:maplibre_gl_native/src/features/image_codec.dart';
 import 'package:maplibre_gl_native/src/native_runtimes.dart';
+import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
 /// The size, in logical pixels, of a snapshot asked for at [width] by
@@ -62,13 +63,6 @@ final class SnapshotCalls {
 /// out.
 typedef SnapshotStyle = ({String? url, Object? json});
 
-/// The OpenGL ES device of the snapshots, for the life of the process, as the
-/// maps use. A device of its own: the maps' device is private to their
-/// renderer.
-final mln.GpuDeviceHandle _snapshotDevice = mln.GpuDeviceHandle.create(
-  options: mln.GpuDeviceOptions(backend: mln.RenderBackend.openGl),
-);
-
 /// Renders [style] seen from [camera] offscreen, at [width] by [height]
 /// logical pixels and [scaleFactor], once every resource it needs has
 /// loaded, and answers it as PNG bytes. This is what Android's
@@ -116,7 +110,7 @@ Future<Uint8List> renderSnapshot({
       const mln.RenderSessionAttachOptions(
         driver: mln.RenderDriverKind.coreWorker,
       ),
-      device: _snapshotDevice,
+      device: NativePlatform.current.device,
     );
     await attached.ready;
     if (!isCurrent()) throw const _Cancelled();

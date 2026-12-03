@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:maplibre_gl_native/src/android/android_surface.dart';
 import 'package:maplibre_gl_native/src/native_runtimes.dart';
+import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
 /// Receives the download status of an observed offline region.
@@ -81,7 +81,7 @@ final class FfiGlobalNative implements GlobalNative {
   final _clock = Stopwatch()..start();
 
   @override
-  Future<void> preWarm() async => initializeAndroid();
+  Future<void> preWarm() async => NativePlatform.current.initialize();
 
   @override
   OfflineStore openOfflineStore(OfflineStatusListener onStatus) =>
