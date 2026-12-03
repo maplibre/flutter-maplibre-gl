@@ -38,9 +38,44 @@ abstract final class NativeRuntimes {
     await runtime.release();
   }
 
+  /// The headers the library or the platform manages, which the C API
+  /// refuses in a header rule (`mln_http_header_transform_response_set_header`).
+  static const managedHeaders = {
+    'accept-encoding',
+    'connection',
+    'content-length',
+    'host',
+    'if-modified-since',
+    'if-none-match',
+    'keep-alive',
+    'proxy-authorization',
+    'proxy-connection',
+    'range',
+    'te',
+    'trailer',
+    'transfer-encoding',
+    'upgrade',
+    'user-agent',
+  };
+
   /// Sends [headers] with every request of every runtime, now and later.
+  ///
+  /// The headers the library manages, such as `User-Agent`, can't be set on
+  /// this engine: they are left out with a warning, and the others are sent.
   static Future<void> setHttpHeaders(Map<String, String> headers) async {
-    _headers = Map.unmodifiable(headers);
+    final skipped = headers.keys
+        .where((name) => managedHeaders.contains(name.toLowerCase()))
+        .toList();
+    if (skipped.isNotEmpty) {
+      debugPrint(
+        'maplibre_gl_native: the C library manages these HTTP headers, so '
+        'they are not sent: ${skipped.join(', ')}',
+      );
+    }
+    _headers = Map.unmodifiable({
+      for (final MapEntry(:key, :value) in headers.entries)
+        if (!managedHeaders.contains(key.toLowerCase())) key: value,
+    });
     await Future.wait(_live.map(_applyHeaders));
   }
 
