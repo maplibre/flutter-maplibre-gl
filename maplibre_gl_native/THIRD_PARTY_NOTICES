@@ -1,7 +1,10 @@
 maplibre_gl_native contains code adapted from flutter-maplibre
 (https://github.com/maplibre/flutter-maplibre): the iOS and macOS plugin in
-darwin/, and parts of lib/src/darwin/ and lib/src/platform/darwin_platform.dart.
-It is distributed under the following license.
+darwin/, the Windows and Linux plugins in windows/, linux/ and desktop/, and
+parts of lib/src/darwin/, lib/src/desktop/, lib/src/platform/frame_target.dart,
+lib/src/platform/darwin_platform.dart and
+lib/src/platform/desktop_platform.dart. It is distributed under the following
+license.
 
 --------------------------------------------------------------------------------
 

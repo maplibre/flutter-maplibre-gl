@@ -1,5 +1,5 @@
 /// Experimental engine for maplibre_gl that renders with the MapLibre Native
-/// C API through dart:ffi, on Android, iOS and macOS for now.
+/// C API through dart:ffi, on Android, iOS, macOS, Windows and Linux.
 ///
 /// ```dart
 /// void main() {
@@ -36,7 +36,7 @@ abstract final class MapLibreGlNative {
     MapLibreGlobalPlatform.instance = FfiGlobalPlatform();
   }
 
-  /// Called by Flutter at startup on macOS, where maplibre_gl has no other
-  /// engine, so an app there needs no call to [use].
+  /// Called by Flutter at startup on macOS, Windows and Linux, where
+  /// maplibre_gl has no other engine, so an app there needs no call to [use].
   static void registerWith() => use();
 }

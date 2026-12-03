@@ -38,3 +38,9 @@ flutter:
         pluginClass: MapLibreGlNativePlugin
         dartPluginClass: MapLibreGlNative
         sharedDarwinSource: true
+      windows:
+        pluginClass: MapLibreGlNativePluginCApi
+        dartPluginClass: MapLibreGlNative
+      linux:
+        pluginClass: MapLibreGlNativePlugin
+        dartPluginClass: MapLibreGlNative
