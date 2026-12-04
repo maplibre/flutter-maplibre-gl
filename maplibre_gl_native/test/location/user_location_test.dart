@@ -7,19 +7,27 @@ void main() {
   late List<LatLng> reported;
   late List<MyLocationTrackingMode> modes;
   late List<(LatLng, MyLocationTrackingMode)> followed;
+  late List<Duration?> glides;
   late int dismissed;
+  late Duration now;
   late UserLocationState state;
 
   setUp(() {
     reported = [];
     modes = [];
     followed = [];
+    glides = [];
     dismissed = 0;
+    now = Duration.zero;
     state = UserLocationState(
       onLocation: (location) => reported.add(location.position),
       onTrackingChanged: modes.add,
       onTrackingDismissed: () => dismissed++,
-      follow: (location, mode) => followed.add((location.position, mode)),
+      follow: (location, mode, glide) {
+        followed.add((location.position, mode));
+        glides.add(glide);
+      },
+      clock: () => now,
     );
   });
 
@@ -103,6 +111,55 @@ void main() {
     expect(followed, hasLength(1));
     state.onGesture();
     expect(dismissed, 1);
+  });
+
+  test('the puck glides to each location, the camera in step', () {
+    state
+      ..applyOptions({
+        'locationSource': 'manual',
+        'myLocationEnabled': true,
+        'myLocationTrackingMode': MyLocationTrackingMode.trackingGps.index,
+      })
+      ..setManual(
+        const ManualLocationUpdate(
+          target: LatLng(0, 179),
+          bearing: 350,
+          horizontalAccuracy: 10,
+        ),
+      );
+    // The first location shows in place.
+    expect(state.gliding, isFalse);
+    expect(state.shown?.position, const LatLng(0, 179));
+    expect(glides, [Duration.zero]);
+
+    now = const Duration(seconds: 1);
+    state.setManual(
+      const ManualLocationUpdate(
+        target: LatLng(2, -179),
+        bearing: 10,
+        horizontalAccuracy: 30,
+      ),
+    );
+    expect(glides.last, const Duration(milliseconds: 1100));
+    expect(reported.last, const LatLng(2, -179));
+
+    // Halfway, across the antimeridian and through north.
+    now += const Duration(milliseconds: 550);
+    expect(state.gliding, isTrue);
+    final half = state.shown!;
+    expect(half.position.latitude, closeTo(1, 1e-9));
+    expect(half.position.longitude.abs(), closeTo(180, 1e-9));
+    expect(half.bearing, closeTo(0, 1e-9));
+    expect(half.horizontalAccuracy, closeTo(20, 1e-9));
+
+    now += const Duration(milliseconds: 550);
+    expect(state.gliding, isFalse);
+    expect(state.shown?.position, const LatLng(2, -179));
+
+    // A long pause glides for at most two seconds.
+    now += const Duration(minutes: 1);
+    state.setManual(at(3, -178));
+    expect(glides.last, const Duration(seconds: 2));
   });
 
   test('the style reads MyLocationStyle.toJson', () {

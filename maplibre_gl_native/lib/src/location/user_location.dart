@@ -70,7 +70,19 @@ final class UserLocationState extends ChangeNotifier {
     required this.onTrackingChanged,
     required this.onTrackingDismissed,
     required this.follow,
-  });
+    Duration Function()? clock,
+  }) : _clock = clock ?? _stopwatch();
+
+  static Duration Function() _stopwatch() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
+
+  /// Each location glides from the one shown before over the time between
+  /// the two, a little longer so the puck never stops between steady
+  /// updates, as the Android location component does.
+  static const _glideMultiplier = 1.1;
+  static const _maxGlide = Duration(seconds: 2);
 
   /// Reports a location shown by the puck, as `onUserLocationUpdated`.
   final void Function(UserLocation location) onLocation;
@@ -81,9 +93,17 @@ final class UserLocationState extends ChangeNotifier {
   /// Reports that a gesture ended tracking, as `onCameraTrackingDismissed`.
   final VoidCallback onTrackingDismissed;
 
-  /// Moves the camera to [location] for [mode], which is not none.
-  final void Function(UserLocation location, MyLocationTrackingMode mode)
+  /// Moves the camera to [location] for [mode], which is not none: at
+  /// constant speed over [glide] along with the puck, or with the usual
+  /// transition when [glide] is null.
+  final void Function(
+    UserLocation location,
+    MyLocationTrackingMode mode,
+    Duration? glide,
+  )
   follow;
+
+  final Duration Function() _clock;
 
   var _enabled = false;
   var _manualSource = false;
@@ -92,14 +112,35 @@ final class UserLocationState extends ChangeNotifier {
   var _style = const PuckStyle();
   UserLocation? _location;
 
+  /// Where the glide toward [_location] starts, null for no glide.
+  UserLocation? _from;
+  Duration _glideStart = Duration.zero;
+  Duration _glide = Duration.zero;
+
+  /// When the last location shown arrived, null while none is shown.
+  Duration? _lastShownAt;
+
   /// Whether `myLocationEnabled` is on.
   bool get enabled => _enabled;
   MyLocationTrackingMode get trackingMode => _trackingMode;
   MyLocationRenderMode get renderMode => _renderMode;
   PuckStyle get style => _style;
 
-  /// The location the puck shows, or null when it is hidden.
-  UserLocation? get shown => _enabled ? _location : null;
+  /// The location the puck shows now, on its way to the last one pushed,
+  /// or null when it is hidden.
+  UserLocation? get shown => _enabled ? _at(_clock()) : null;
+
+  /// Whether the puck is still on its way to the last location pushed.
+  bool get gliding =>
+      _enabled && _from != null && _clock() < _glideStart + _glide;
+
+  UserLocation? _at(Duration now) {
+    final to = _location;
+    final from = _from;
+    if (to == null || from == null || _glide == Duration.zero) return to;
+    final t = (now - _glideStart).inMicroseconds / _glide.inMicroseconds;
+    return t >= 1 ? to : _lerp(from, to, t);
+  }
 
   /// Applies the location keys of a maplibre_gl options map, at creation
   /// and on every update.
@@ -122,8 +163,13 @@ final class UserLocationState extends ChangeNotifier {
         when enabled != _enabled) {
       _enabled = enabled;
       changed = true;
-      // The location kept while the puck was hidden shows up now.
-      if (enabled && _location != null) _report(_location!);
+      _from = null;
+      _lastShownAt = null;
+      // The location kept while the puck was hidden shows up now, in place.
+      if (enabled && _location != null) {
+        _lastShownAt = _clock();
+        _report(_location!, Duration.zero);
+      }
     }
     if (changed) notifyListeners();
     if (options['myLocationTrackingMode'] case final int index) {
@@ -141,7 +187,7 @@ final class UserLocationState extends ChangeNotifier {
             'Manual locations require locationSource: ManualLocationSource().',
       );
     }
-    final location = _location = UserLocation(
+    final location = UserLocation(
       position: update.target,
       altitude: update.altitude,
       bearing: update.bearing,
@@ -151,15 +197,30 @@ final class UserLocationState extends ChangeNotifier {
       timestamp: update.timestamp ?? DateTime.now(),
       heading: null,
     );
-    if (!_enabled) return;
-    _report(location);
+    if (!_enabled) {
+      _location = location;
+      return;
+    }
+    final now = _clock();
+    final last = _lastShownAt;
+    _from = _at(now);
+    _location = location;
+    _glideStart = now;
+    _glide = last == null ? Duration.zero : _glideFor(now - last);
+    _lastShownAt = now;
+    _report(location, _glide);
     notifyListeners();
   }
 
-  void _report(UserLocation location) {
+  static Duration _glideFor(Duration interval) {
+    final glide = interval * _glideMultiplier;
+    return glide > _maxGlide ? _maxGlide : glide;
+  }
+
+  void _report(UserLocation location, Duration glide) {
     onLocation(location);
     if (_trackingMode != MyLocationTrackingMode.none) {
-      follow(location, _trackingMode);
+      follow(location, _trackingMode, glide);
     }
   }
 
@@ -187,9 +248,9 @@ final class UserLocationState extends ChangeNotifier {
     if (mode == _trackingMode) return;
     _trackingMode = mode;
     onTrackingChanged(mode);
-    final location = shown;
+    final location = _enabled ? _location : null;
     if (location != null && mode != MyLocationTrackingMode.none) {
-      follow(location, mode);
+      follow(location, mode, null);
     }
     notifyListeners();
   }
@@ -202,4 +263,36 @@ final class UserLocationState extends ChangeNotifier {
     onTrackingChanged(MyLocationTrackingMode.none);
     notifyListeners();
   }
+}
+
+/// [from] moved toward [to] by [t], from 0 to 1, along the shortest way
+/// in longitude and bearing. Everything else is the one of [to].
+UserLocation _lerp(UserLocation from, UserLocation to, double t) {
+  double lerp(double a, double b) => a + (b - a) * t;
+  double turn(double a, double b) => a + ((b - a + 540) % 360 - 180) * t;
+  final a = from.position;
+  final b = to.position;
+  final longitude = turn(a.longitude, b.longitude);
+  return UserLocation(
+    position: LatLng(
+      lerp(a.latitude, b.latitude),
+      (longitude + 540) % 360 - 180,
+    ),
+    altitude: to.altitude,
+    bearing: switch ((from.bearing, to.bearing)) {
+      (final double a?, final double b?) => (turn(a, b) + 360) % 360,
+      (_, final b) => b,
+    },
+    speed: to.speed,
+    horizontalAccuracy: switch ((
+      from.horizontalAccuracy,
+      to.horizontalAccuracy,
+    )) {
+      (final double a?, final double b?) => lerp(a, b),
+      (_, final b) => b,
+    },
+    verticalAccuracy: to.verticalAccuracy,
+    timestamp: to.timestamp,
+    heading: to.heading,
+  );
 }

@@ -760,8 +760,13 @@ class FfiMapPlatform extends MapLibrePlatform
 
   /// Moves the camera to the user location for a tracking [mode], as the
   /// Android location component does: to its position, and in GPS mode to
-  /// its bearing too.
-  void _follow(UserLocation location, MyLocationTrackingMode mode) {
+  /// its bearing too. Over a [glide] it moves at constant speed, in step
+  /// with the puck, so the puck stays where the camera holds it.
+  void _follow(
+    UserLocation location,
+    MyLocationTrackingMode mode,
+    Duration? glide,
+  ) {
     final bearing = mode == MyLocationTrackingMode.trackingGps
         ? location.bearing
         : null;
@@ -775,7 +780,14 @@ class FfiMapPlatform extends MapLibrePlatform
                   center: CameraCodec.latLng(location.position),
                   bearing: bearing,
                 ),
-                animation: const mln.AnimationOptions(durationMs: 750),
+                animation: glide == null
+                    ? const mln.AnimationOptions(durationMs: 750)
+                    : mln.AnimationOptions(
+                        durationMs: glide.inMilliseconds.toDouble(),
+                        easing: CameraCodec.easing(
+                          CameraAnimationInterpolation.linear,
+                        ),
+                      ),
               ),
             ),
           )

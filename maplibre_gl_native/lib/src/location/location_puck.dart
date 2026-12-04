@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl_native/src/location/user_location.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
@@ -31,39 +32,55 @@ class LocationPuck extends StatefulWidget {
 }
 
 class _LocationPuckState extends State<LocationPuck>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2300),
   );
 
+  /// Repaints each frame while the puck glides to a new location.
+  late final Ticker _glide = createTicker((_) {
+    if (!widget.state.gliding) _glide.stop();
+    _glideFrame.value++;
+  });
+  final ValueNotifier<int> _glideFrame = ValueNotifier(0);
+
   @override
   void initState() {
     super.initState();
-    widget.state.addListener(_syncPulse);
-    _syncPulse();
+    widget.state.addListener(_sync);
+    _sync();
   }
 
   @override
   void dispose() {
-    widget.state.removeListener(_syncPulse);
+    widget.state.removeListener(_sync);
+    _glide.dispose();
+    _glideFrame.dispose();
     _pulse.dispose();
     super.dispose();
   }
 
-  void _syncPulse() {
-    final on = widget.state.shown != null && widget.state.style.pulseEnabled;
+  void _sync() {
+    final state = widget.state;
+    final on = state.enabled && state.style.pulseEnabled;
     if (on && !_pulse.isAnimating) {
       _pulse.repeat();
     } else if (!on && _pulse.isAnimating) {
       _pulse.stop();
     }
+    if (state.gliding && !_glide.isActive) _glide.start();
   }
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: AnimatedBuilder(
-      animation: Listenable.merge([widget.state, widget.camera, _pulse]),
+      animation: Listenable.merge([
+        widget.state,
+        widget.camera,
+        _pulse,
+        _glideFrame,
+      ]),
       builder: (context, _) {
         final location = widget.state.shown;
         final camera = widget.camera.value;
