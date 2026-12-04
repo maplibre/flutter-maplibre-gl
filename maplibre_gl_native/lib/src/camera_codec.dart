@@ -65,6 +65,52 @@ abstract final class CameraCodec {
     );
   }
 
+  /// The message of a latitude or longitude that is NaN or infinite.
+  static const nonFiniteCoordinates =
+      'Latitude and longitude must be finite numbers.';
+
+  /// The message of a zoom, angle, offset or padding that is NaN or
+  /// infinite.
+  static const nonFiniteValues =
+      'Zoom, bearing, tilt, offsets and padding must be finite numbers.';
+
+  /// Why [update] cannot move the camera, or null when it can: a coordinate,
+  /// then any other value, that is NaN or infinite. The same checks and
+  /// messages as Android, iOS and web.
+  static String? updateError(CameraUpdate update) {
+    final json = update.toJson() as List<dynamic>;
+    final coordinates = <Object?>[];
+    final values = <Object?>[];
+    switch (json.first) {
+      case 'newCameraPosition':
+        final position = json[1] as Map<dynamic, dynamic>;
+        coordinates.add(position['target']);
+        values.addAll([
+          position['bearing'],
+          position['tilt'],
+          position['zoom'],
+        ]);
+      case 'newLatLng':
+        coordinates.add(json[1]);
+      case 'newLatLngBounds':
+        coordinates.addAll(json[1] as List<dynamic>);
+        values.addAll(json.skip(2));
+      case 'newLatLngZoom':
+        coordinates.add(json[1]);
+        values.add(json[2]);
+      case 'zoomBy':
+        values.add(json[1]);
+        if (json.length > 2) values.addAll(json[2] as List<dynamic>);
+      default:
+        values.addAll(json.skip(1));
+    }
+    bool finite(Object? value) => value is! num || value.isFinite;
+    if (!coordinates.every((c) => c is List && c.every(finite))) {
+      return nonFiniteCoordinates;
+    }
+    return values.every(finite) ? null : nonFiniteValues;
+  }
+
   /// The camera that [update] asks for, given the map's [current] camera.
   ///
   /// [fitBounds] answers the camera that shows a bounds with a padding, which
