@@ -11,6 +11,8 @@ import 'package:maplibre_gl_native/src/features/feature_api.dart';
 import 'package:maplibre_gl_native/src/map_gestures.dart';
 import 'package:maplibre_gl_native/src/map_host.dart';
 import 'package:maplibre_gl_native/src/frame_pacing.dart';
+import 'package:maplibre_gl_native/src/location/location_puck.dart';
+import 'package:maplibre_gl_native/src/location/user_location.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
 import 'package:maplibre_gl_native/src/ornaments/ornaments.dart';
 import 'package:maplibre_gl_native/src/style/style_api.dart';
@@ -60,6 +62,14 @@ class FfiMapPlatform extends MapLibrePlatform
     const OrnamentCamera(),
   );
   final ValueNotifier<List<String>> attributions = ValueNotifier(const []);
+
+  /// The user location that the app pushes, and the puck that shows it.
+  late final userLocation = UserLocationState(
+    onLocation: (location) => onUserLocationUpdatedPlatform(location),
+    onTrackingChanged: (mode) => onCameraTrackingChangedPlatform(mode),
+    onTrackingDismissed: () => onCameraTrackingDismissedPlatform(null),
+    follow: _follow,
+  );
 
   /// The view of the frame on screen, and its projection once asked for.
   mln.MapView? _shownView;
@@ -160,6 +170,7 @@ class FfiMapPlatform extends MapLibrePlatform
     gestureFlags.apply(options);
     applyFeatureOptions(options);
     ornamentConfig.applyOptions(options);
+    userLocation.applyOptions(options);
     if (options['trackCameraPosition'] case final bool track) {
       _trackCameraPosition = track;
     }
@@ -374,7 +385,10 @@ class FfiMapPlatform extends MapLibrePlatform
     });
   }
 
-  void _onGestureStart() => _gestureMoving = true;
+  void _onGestureStart() {
+    _gestureMoving = true;
+    userLocation.onGesture();
+  }
 
   void _onGestureEnd() {
     _gestureMoving = false;
@@ -742,6 +756,76 @@ class FfiMapPlatform extends MapLibrePlatform
     return _projectionOf().metersPerPixelAtLatitude(latitude);
   }
 
+  // User location ------------------------------------------------------------
+
+  /// Moves the camera to the user location for a tracking [mode], as the
+  /// Android location component does: to its position, and in GPS mode to
+  /// its bearing too.
+  void _follow(UserLocation location, MyLocationTrackingMode mode) {
+    final bearing = mode == MyLocationTrackingMode.trackingGps
+        ? location.bearing
+        : null;
+    unawaited(
+      _ready.future
+          .then(
+            (renderer) => renderer.map.updateCamera(
+              mln.CameraUpdate(
+                mode: mln.CameraUpdateMode.ease,
+                camera: mln.CameraOptions(
+                  center: CameraCodec.latLng(location.position),
+                  bearing: bearing,
+                ),
+                animation: const mln.AnimationOptions(durationMs: 750),
+              ),
+            ),
+          )
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
+  }
+
+  @override
+  Future<void> setManualLocation(ManualLocationUpdate update) async =>
+      userLocation.setManual(update);
+
+  @override
+  Future<LatLng?> requestMyLocationLatLng() async => userLocation.lastLatLng();
+
+  @override
+  Future<void> updateMyLocationTrackingMode(
+    MyLocationTrackingMode myLocationTrackingMode,
+  ) async => userLocation.setTrackingMode(myLocationTrackingMode);
+
+  /// Tilts the camera while it tracks the user location, at constant speed
+  /// as on Android and iOS. Answers false when another move cuts it short.
+  @override
+  Future<bool> setTrackingCameraOptions({
+    required double tilt,
+    Duration? duration,
+  }) async {
+    if (!userLocation.enabled) {
+      throw PlatformException(
+        code: 'LOCATION_COMPONENT_NOT_READY',
+        message:
+            'The location component is not ready. Ensure the map was created '
+            'with myLocationEnabled: true.',
+      );
+    }
+    if (userLocation.trackingMode == MyLocationTrackingMode.none) {
+      throw PlatformException(
+        code: 'TRACKING_NOT_ACTIVE',
+        message:
+            'A tracking mode other than MyLocationTrackingMode.none must be '
+            'active before a tracking camera option can be applied.',
+      );
+    }
+    return _updateCamera(
+      CameraUpdate.tiltTo(tilt),
+      mln.CameraUpdateMode.ease,
+      duration: duration ?? const Duration(milliseconds: 1250),
+      interpolation: CameraAnimationInterpolation.linear,
+    );
+  }
+
   // Rendering and settings ---------------------------------------------------
 
   /// Stops rendering; the map keeps its last frame on screen.
@@ -802,6 +886,7 @@ class FfiMapPlatform extends MapLibrePlatform
     _projection?.release();
     _projection = null;
     shownCamera.dispose();
+    userLocation.dispose();
     textureId.dispose();
     ornamentCamera.dispose();
     attributions.dispose();
@@ -902,6 +987,11 @@ class _FfiMapViewState extends State<_FfiMapView> {
               builder: (context, id, _) =>
                   Texture(textureId: id ?? renderer.textureId),
             ),
+          ),
+          LocationPuck(
+            state: platform.userLocation,
+            camera: platform.shownCamera,
+            projection: platform.shownProjection,
           ),
           ValueListenableBuilder(
             valueListenable: platform.attributions,
