@@ -20,6 +20,12 @@ abstract interface class FfiMapHost {
   /// Whether the platform was disposed, after which no callback may fire.
   bool get isDisposed;
 
+  /// Whether the map refused the latest style it was given, as JSON that
+  /// does not parse or is not a style. MapLibre Native then keeps the old
+  /// style, where the SDKs drop it, so the calls that need a style answer
+  /// STYLE_NOT_READY until another style is set.
+  bool get styleRejected;
+
   /// The runtime events of this map, as they arrive on the UI isolate:
   /// style loaded, idle, camera, source and tile events.
   Stream<mln.RuntimeEvent> get runtimeEvents;

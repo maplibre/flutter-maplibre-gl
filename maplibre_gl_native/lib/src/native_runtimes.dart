@@ -29,6 +29,9 @@ abstract final class NativeRuntimes {
     );
     _live.add(runtime);
     if (_headers.isNotEmpty) await _applyHeaders(runtime);
+    if (_maximumAmbientCacheSize case final bytes?) {
+      await runtime.setMaximumAmbientCacheSize(bytes);
+    }
     return runtime;
   }
 
@@ -77,6 +80,19 @@ abstract final class NativeRuntimes {
         if (!managedHeaders.contains(key.toLowerCase())) key: value,
     });
     await Future.wait(_live.map(_applyHeaders));
+  }
+
+  static int? _maximumAmbientCacheSize;
+
+  /// Limits the ambient cache of every runtime, now and later. The C
+  /// library keeps the limit per runtime, and the maps' runtimes write the
+  /// tiles, so the offline manager's runtime alone would not keep the
+  /// database within it.
+  static Future<void> setMaximumAmbientCacheSize(int bytes) async {
+    _maximumAmbientCacheSize = bytes;
+    await Future.wait([
+      for (final runtime in _live) runtime.setMaximumAmbientCacheSize(bytes),
+    ]);
   }
 
   static Future<void> _applyHeaders(RuntimeHandle runtime) async {

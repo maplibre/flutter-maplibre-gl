@@ -223,8 +223,11 @@ final class RuntimeOfflineStore implements OfflineStore {
       .runCacheDatabaseOperation(mln.CacheDatabaseOperation.clear);
 
   @override
-  Future<void> setMaximumAmbientCacheSize(int bytes) async =>
-      (await _handle).setMaximumAmbientCacheSize(bytes);
+  Future<void> setMaximumAmbientCacheSize(int bytes) async {
+    // The runtime opens first, so its errors still fail the call.
+    await _handle;
+    await NativeRuntimes.setMaximumAmbientCacheSize(bytes);
+  }
 
   @override
   Future<void> resetDatabase() async => (await _handle)

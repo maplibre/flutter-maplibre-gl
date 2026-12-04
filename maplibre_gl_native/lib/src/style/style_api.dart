@@ -870,6 +870,42 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     };
   });
 
+  // Language -----------------------------------------------------------------
+
+  /// A text field that reads a name in some language, such as `name:en`.
+  static final _languageField = RegExp('name:[a-z]+');
+
+  /// Shows the labels in [language], as Android and web do: every symbol
+  /// layer whose text field reads a `name:xx` property reads
+  /// `name:<language>` instead, then `name:latin`, then `name`. Other layers
+  /// and a map without a style are left as they are.
+  @override
+  Future<void> setMapLanguage(String language) async {
+    final map = await _map();
+    final List<mln.StyleLayerInfo> layers;
+    try {
+      layers = await map.listStyleLayers();
+    } on mln.MaplibreException catch (error) {
+      if (error.status == mln.Status.invalidState) return;
+      rethrow;
+    }
+    for (final layer in layers) {
+      if (layer.type != 'symbol') continue;
+      final field = await map.getStyleLayerProperty(layer.id, 'text-field');
+      if (field == null || !_languageField.hasMatch('$field')) continue;
+      await map.setStyleLayerProperty(layer.id, 'text-field', [
+        'coalesce',
+        ['get', 'name:$language'],
+        ['get', 'name:latin'],
+        ['get', 'name'],
+      ]);
+    }
+  }
+
+  @override
+  Future<void> matchMapLanguageWithDeviceDefault() =>
+      setMapLanguage(PlatformDispatcher.instance.locale.languageCode);
+
   // Helpers ------------------------------------------------------------------
 
   /// The length of JSON text above which [editGeoJsonSource] decodes it on a
@@ -939,7 +975,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
   /// Answers STYLE_NOT_READY unless the style is loaded. [pending] are the
   /// queries made with this check: on an error they are ignored, so none
   /// goes unhandled.
-  static Future<void> _requireLoaded(
+  Future<void> _requireLoaded(
     mln.MapHandle map, [
     List<Future<Object?>> pending = const [],
   ]) async {
@@ -952,7 +988,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
       }
       rethrow;
     }
-    if (!loaded) {
+    if (!loaded || styleRejected) {
       for (final future in pending) {
         future.ignore();
       }
@@ -962,7 +998,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
 
   /// The layer [layerId], after STYLE_NOT_READY without a style and
   /// LAYER_NOT_FOUND_ERROR without the layer.
-  static Future<mln.StyleLayerInfo> _existingLayer(
+  Future<mln.StyleLayerInfo> _existingLayer(
     mln.MapHandle map,
     String layerId,
   ) async {
@@ -973,7 +1009,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
 
   /// The style-spec JSON of the layer [layerId], after the errors of
   /// [_existingLayer].
-  static Future<Map<String, Object?>> _existingLayerJson(
+  Future<Map<String, Object?>> _existingLayerJson(
     mln.MapHandle map,
     String layerId,
   ) async {
@@ -1005,7 +1041,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
 
   /// Awaits [command], which adds the source [sourceId], and answers
   /// SOURCE_ALREADY_EXISTS when the id is taken.
-  static Future<void> _addingSource(
+  Future<void> _addingSource(
     String sourceId,
     Future<mln.CommandCompletion> command,
   ) async {
@@ -1019,7 +1055,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
 
   /// Sets [data] to the GeoJSON source [sourceId]. As on Android, data
   /// MapLibre fails to read is logged, not answered: it was checked before.
-  static Future<void> _setData(
+  Future<void> _setData(
     mln.MapHandle map,
     String sourceId,
     Object? data,
