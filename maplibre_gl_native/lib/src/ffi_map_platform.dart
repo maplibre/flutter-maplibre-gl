@@ -759,17 +759,19 @@ class FfiMapPlatform extends MapLibrePlatform
   // User location ------------------------------------------------------------
 
   /// Moves the camera to the user location for a tracking [mode], as the
-  /// Android location component does: to its position, and in GPS mode to
-  /// its bearing too. Over a [glide] it moves at constant speed, in step
+  /// Android location component does: to its position, and in GPS and
+  /// compass modes to its bearing too, the only heading the engine has. Over a [glide] it moves at constant speed, in step
   /// with the puck, so the puck stays where the camera holds it.
   void _follow(
     UserLocation location,
     MyLocationTrackingMode mode,
     Duration? glide,
   ) {
-    final bearing = mode == MyLocationTrackingMode.trackingGps
-        ? location.bearing
-        : null;
+    final bearing = switch (mode) {
+      MyLocationTrackingMode.trackingGps ||
+      MyLocationTrackingMode.trackingCompass => location.bearing,
+      _ => null,
+    };
     unawaited(
       _ready.future
           .then(
