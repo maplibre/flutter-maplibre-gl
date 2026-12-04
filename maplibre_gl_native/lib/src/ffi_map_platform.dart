@@ -435,11 +435,56 @@ class FfiMapPlatform extends MapLibrePlatform
     Duration? duration,
     CameraAnimationInterpolation? interpolation,
   }) async {
+    final move = await _startCamera(
+      update,
+      mode,
+      duration: duration,
+      interpolation: interpolation,
+    );
+    return move.ended;
+  }
+
+  /// Starts moving the camera, and answers once the move started. Fails with
+  /// `INVALID_ARGUMENT` for a value the map cannot take, as the other
+  /// platforms do.
+  Future<({Future<bool> ended})> _startCamera(
+    CameraUpdate update,
+    mln.CameraUpdateMode mode, {
+    Duration? duration,
+    CameraAnimationInterpolation? interpolation,
+  }) async {
+    if (CameraCodec.updateError(update) case final message?) {
+      throw PlatformException(code: _invalidArgument, message: message);
+    }
     final renderer = await _ready.future;
+    try {
+      return await _moveCamera(
+        renderer,
+        update,
+        mode,
+        duration: duration,
+        interpolation: interpolation,
+      );
+    } on mln.MaplibreException catch (error) {
+      if (error.status != mln.Status.invalidArgument) rethrow;
+      throw PlatformException(
+        code: _invalidArgument,
+        message: error.diagnostic,
+      );
+    }
+  }
+
+  Future<({Future<bool> ended})> _moveCamera(
+    MapRenderer renderer,
+    CameraUpdate update,
+    mln.CameraUpdateMode mode, {
+    Duration? duration,
+    CameraAnimationInterpolation? interpolation,
+  }) async {
     final camera = await _target(renderer, update);
     if (mode == mln.CameraUpdateMode.jump) {
       await renderer.map.updateCamera(mln.CameraUpdate(camera: camera));
-      return true;
+      return (ended: Future.value(true));
     }
     final ended = Completer<bool>();
     await renderer.map.updateCamera(
@@ -461,7 +506,7 @@ class FfiMapPlatform extends MapLibrePlatform
         ),
       ),
     );
-    return ended.future;
+    return (ended: ended.future);
   }
 
   @override
@@ -533,7 +578,7 @@ class FfiMapPlatform extends MapLibrePlatform
     if (![west, north, south, east].every((v) => v.isFinite)) {
       throw PlatformException(
         code: _invalidArgument,
-        message: 'Latitude and longitude must be finite numbers.',
+        message: CameraCodec.nonFiniteCoordinates,
       );
     }
     if (north.abs() > 90 || south.abs() > 90) {
@@ -542,22 +587,26 @@ class FfiMapPlatform extends MapLibrePlatform
         message: 'Latitude must be within -90 and 90.',
       );
     }
+    if (padding < -0x80000000 || padding > 0x7FFFFFFF) {
+      throw PlatformException(
+        code: _invalidArgument,
+        message: 'Padding $padding does not fit in 32 bits.',
+      );
+    }
     final p = padding.toDouble();
-    unawaited(
-      _updateCamera(
-        CameraUpdate.newLatLngBounds(
-          LatLngBounds(
-            southwest: LatLng(south, west),
-            northeast: LatLng(north, east),
-          ),
-          left: p,
-          top: p,
-          right: p,
-          bottom: p,
+    await _startCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(south, west),
+          northeast: LatLng(north, east),
         ),
-        mln.CameraUpdateMode.ease,
-        duration: const Duration(milliseconds: 200),
+        left: p,
+        top: p,
+        right: p,
+        bottom: p,
       ),
+      mln.CameraUpdateMode.ease,
+      duration: const Duration(milliseconds: 200),
     );
   }
 
@@ -574,7 +623,7 @@ class FfiMapPlatform extends MapLibrePlatform
     if (!list.every((l) => l.latitude.isFinite && l.longitude.isFinite)) {
       throw PlatformException(
         code: _invalidArgument,
-        message: 'Latitude and longitude must be finite numbers.',
+        message: CameraCodec.nonFiniteCoordinates,
       );
     }
     final points = _projectionOf().pixelsForLatLngs(

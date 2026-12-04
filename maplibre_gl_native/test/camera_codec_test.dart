@@ -133,4 +133,42 @@ void main() {
     expect((await target(CameraUpdate.zoomTo(11))).zoom, 11);
     expect(CameraCodec.positionFromMap('not a map'), isNull);
   });
+
+  test('updates with NaN fail with the messages of the other platforms', () {
+    const nan = double.nan;
+    const coordinates = CameraCodec.nonFiniteCoordinates;
+    const values = CameraCodec.nonFiniteValues;
+    final cases = {
+      CameraUpdate.newLatLng(const LatLng(nan, 0)): coordinates,
+      CameraUpdate.newCameraPosition(
+        const CameraPosition(target: LatLng(0, nan)),
+      ): coordinates,
+      CameraUpdate.newCameraPosition(
+        const CameraPosition(target: LatLng(0, 0), zoom: nan),
+      ): values,
+      CameraUpdate.newLatLngZoom(const LatLng(1, 1), nan): values,
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: const LatLng(0, 0),
+          northeast: const LatLng(1, nan),
+        ),
+      ): coordinates,
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: const LatLng(0, 0),
+          northeast: const LatLng(1, 1),
+        ),
+        left: double.infinity,
+      ): values,
+      CameraUpdate.zoomTo(nan): values,
+      CameraUpdate.tiltTo(nan): values,
+      CameraUpdate.zoomBy(1, const Offset(nan, 0)): values,
+      CameraUpdate.scrollBy(0, nan): values,
+      CameraUpdate.zoomIn(): null,
+      CameraUpdate.newLatLngZoom(const LatLng(1, 1), 3): null,
+    };
+    for (final MapEntry(key: update, value: message) in cases.entries) {
+      expect(CameraCodec.updateError(update), message, reason: '$update');
+    }
+  });
 }
