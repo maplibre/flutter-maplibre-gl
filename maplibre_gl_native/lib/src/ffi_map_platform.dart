@@ -215,8 +215,15 @@ class FfiMapPlatform extends MapLibrePlatform
     _applyOptions(optionsUpdate);
     final renderer = await _ready.future;
     _applyCameraLimits(renderer.map, optionsUpdate);
+    return _trackedPosition();
+  }
+
+  /// The camera shown, for the controller's `cameraPosition`. Null without
+  /// `trackCameraPosition`, as Android and iOS answer it.
+  CameraPosition? _trackedPosition() {
     final camera = shownCamera.value;
-    return camera == null ? null : CameraCodec.position(camera);
+    if (!_trackCameraPosition || camera == null) return null;
+    return CameraCodec.position(camera);
   }
 
   // Style --------------------------------------------------------------------
@@ -349,10 +356,7 @@ class FfiMapPlatform extends MapLibrePlatform
     _idleTimer = Timer(_idleDelay, () {
       if (_disposed || !_cameraMoving || _gestureMoving) return;
       _cameraMoving = false;
-      final camera = shownCamera.value;
-      onCameraIdlePlatform(
-        camera == null ? null : CameraCodec.position(camera),
-      );
+      onCameraIdlePlatform(_trackedPosition());
     });
   }
 
