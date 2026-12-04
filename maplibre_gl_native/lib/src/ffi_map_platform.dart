@@ -527,7 +527,9 @@ class FfiMapPlatform extends MapLibrePlatform
   Future<bool?> moveCamera(CameraUpdate cameraUpdate) =>
       _updateCamera(cameraUpdate, mln.CameraUpdateMode.jump);
 
-  /// A flight, as `MapLibreMap.animateCamera` is on Android.
+  /// A flight, as `MapLibreMap.animateCamera` is on Android. Without a
+  /// duration it lasts 300 ms, as on Android and iOS, where MapLibre Native
+  /// would work one out from the distance.
   @override
   Future<bool?> animateCamera(
     CameraUpdate cameraUpdate, {
@@ -535,8 +537,10 @@ class FfiMapPlatform extends MapLibrePlatform
   }) => _updateCamera(
     cameraUpdate,
     mln.CameraUpdateMode.fly,
-    duration: duration,
+    duration: duration ?? _defaultAnimation,
   );
+
+  static const _defaultAnimation = Duration(milliseconds: 300);
 
   @override
   Future<bool> easeCamera(
