@@ -236,15 +236,17 @@ const char *maplibre_gl_native_database_path(void) {
 /// cache, whose entries age out a second after their last use.
 static const int64_t kTextureCacheFlushDelay = 2 * NSEC_PER_SEC;
 
+#if TARGET_OS_IOS
 /// How long the background task outlasts the flush.
 static const int64_t kFlushTaskEndDelay = NSEC_PER_SEC;
+#endif
 
 /// Has Flutter flush the texture cache of an engine two seconds after the
 /// last call of -schedule, by registering and unregistering an empty texture.
 /// Flutter's Metal texture cache keeps the IOSurface of every frame it
 /// sampled until a flush, and it flushes only when an external texture is
 /// destroyed, right after the map's own texture went: a hidden app would keep
-/// the surfaces of a released map, which counts against iOS freezing it
+/// the surfaces of a released map, which on iOS counts against freezing it
 /// rather than terminating it. Main thread only. Remove once Flutter flushes
 /// on its own (https://github.com/flutter/flutter/issues/197663).
 @interface MLNGlNativeCacheFlusher : NSObject
@@ -261,21 +263,26 @@ static const int64_t kFlushTaskEndDelay = NSEC_PER_SEC;
   __weak NSObject<FlutterTextureRegistry> *_registry;
   /// The number of calls to -schedule, so that only the last one flushes.
   uint64_t _generation;
+#if TARGET_OS_IOS
   /// The background task that keeps the app awake until the flush ran, or
   /// UIBackgroundTaskInvalid.
   UIBackgroundTaskIdentifier _task;
+#endif
 }
 
 - (instancetype)initWithRegistry:(NSObject<FlutterTextureRegistry> *)registry {
   if ((self = [super init])) {
     _registry = registry;
+#if TARGET_OS_IOS
     _task = UIBackgroundTaskInvalid;
+#endif
   }
   return self;
 }
 
 - (void)schedule {
   const uint64_t generation = ++_generation;
+#if TARGET_OS_IOS
   if (_task == UIBackgroundTaskInvalid) {
     _task = [UIApplication.sharedApplication
         beginBackgroundTaskWithName:@"maplibre-gl-native-texture-cache-flush"
@@ -283,6 +290,7 @@ static const int64_t kFlushTaskEndDelay = NSEC_PER_SEC;
                     [self endTask];
                   }];
   }
+#endif
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kTextureCacheFlushDelay),
                  dispatch_get_main_queue(), ^{
                    [self flush:generation];
@@ -296,19 +304,23 @@ static const int64_t kFlushTaskEndDelay = NSEC_PER_SEC;
     const int64_t textureId = [registry registerTexture:[[MLNGlNativeEmptyTexture alloc] init]];
     [registry unregisterTexture:textureId];
   }
+#if TARGET_OS_IOS
   // Flutter destroys the empty texture, and so flushes, on its raster thread
   // after unregisterTexture: returned. The task waits for that, best effort.
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kFlushTaskEndDelay), dispatch_get_main_queue(),
                  ^{
                    if (generation == self->_generation) [self endTask];
                  });
+#endif
 }
 
+#if TARGET_OS_IOS
 - (void)endTask {
   if (_task == UIBackgroundTaskInvalid) return;
   [UIApplication.sharedApplication endBackgroundTask:_task];
   _task = UIBackgroundTaskInvalid;
 }
+#endif
 
 @end
 
@@ -349,8 +361,8 @@ static NSLock *gLock;
 static NSMapTable<NSNumber *, MapLibreGlNativePlugin *> *gPlugins;
 
 /// The plugin that the engine |engine_id|, `PlatformDispatcher.instance.engineId`
-/// of the calling isolate, published at registration. On iOS the id is the
-/// engine's pointer, which is alive while that isolate calls. Called without
+/// of the calling isolate, published at registration. On iOS and macOS the id
+/// is the engine's pointer, which is alive while that isolate calls. Called without
 /// gLock, which the main thread may wait for.
 static MapLibreGlNativePlugin *_Nullable FindPlugin(int64_t engine_id, char *error,
                                                     size_t error_size) {

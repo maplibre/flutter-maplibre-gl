@@ -1,4 +1,14 @@
+// Copyright 2024 Joscha Eckert (josxha) and MapLibre contributors.
+// HeldFrames is adapted from flutter-maplibre (RingTarget in
+// packages/maplibre_native/lib/src/frame_target.dart), under the BSD 3-Clause
+// License: https://github.com/maplibre/flutter-maplibre/blob/main/LICENSE
+
+import 'package:flutter/foundation.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
+
+/// Ring depth: one slot Flutter shows, one MapLibre renders into, and one
+/// spare for the frame Flutter may still read on the GPU.
+const ringSlotCount = 3;
 
 /// How the frames of one map reach Flutter: the Flutter texture, the render
 /// target the session draws into, and what each platform does with a frame.
@@ -41,4 +51,42 @@ abstract base class FrameTarget {
 
   /// Releases the texture once the session, map and runtime are closed.
   void dispose();
+}
+
+/// The frames a ring target holds acquired, oldest first: the last one is
+/// on screen, and the others wait until Flutter stops sampling their slots.
+@visibleForTesting
+final class HeldFrames<F> {
+  HeldFrames(this._release);
+
+  final void Function(F frame) _release;
+  final _held = <(int, F)>[];
+
+  int get length => _held.length;
+
+  /// Holds [frame] of [slot] as the one on screen.
+  void add(int slot, F frame) => _held.add((slot, frame));
+
+  /// Releases the replaced frames whose slots [inUse] reports free. The
+  /// frame on screen stays.
+  void releaseFree(bool Function(int slot) inUse) {
+    if (_held.length < 2) return;
+    final onScreen = _held.removeLast();
+    _held.removeWhere((held) {
+      final (slot, frame) = held;
+      if (inUse(slot)) return false;
+      _release(frame);
+      return true;
+    });
+    _held.add(onScreen);
+  }
+
+  /// Releases every frame.
+  void releaseAll() {
+    final frames = [..._held];
+    _held.clear();
+    for (final (_, frame) in frames) {
+      _release(frame);
+    }
+  }
 }

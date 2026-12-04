@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = example
+PRODUCT_NAME = maplibre_gl_example
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.mapbox.example
+PRODUCT_BUNDLE_IDENTIFIER = org.maplibre.example
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2020 com.mapbox. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 org.maplibre. All rights reserved.

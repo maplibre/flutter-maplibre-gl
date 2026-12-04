@@ -6,29 +6,25 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-import 'package:maplibre_gl_native/src/ios/ios_plugin.dart';
+import 'package:maplibre_gl_native/src/darwin/darwin_plugin.dart';
 import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
-
-/// Ring depth: one slot Flutter shows, one MapLibre renders into, and one
-/// spare for the frame Flutter may still read on the GPU.
-const ringSlotCount = 3;
 
 /// How often the target checks whether Flutter let go of a replaced frame,
 /// while every slot is held and MapLibre waits for one.
 const _recycleInterval = Duration(milliseconds: 4);
 
 final class DarwinPlatform implements NativePlatform {
-  /// The C library needs no setup on iOS.
+  /// The C library needs no setup on iOS and macOS.
   @override
   void initialize() {}
 
   /// `<Application Support>/<bundle id>/.mapbox/cache.db`, the file of
-  /// `MLNOfflineStorage` in MapLibre iOS.
+  /// `MLNOfflineStorage` in MapLibre iOS. macOS keeps the same layout, inside
+  /// the app's container when it is sandboxed.
   @override
-  late final String databasePath = IosPlugin.databasePath();
+  late final String databasePath = DarwinPlugin.databasePath();
 
   /// Null: a session attached without a device renders through Metal on a
   /// device of its own, also an offscreen snapshot.
@@ -39,51 +35,13 @@ final class DarwinPlatform implements NativePlatform {
   FrameTarget createTarget(LogicalExtent extent) => _IoSurfaceRingTarget();
 }
 
-/// The frames a ring target holds acquired, oldest first: the last one is
-/// on screen, and the others wait until Flutter stops sampling their slots.
-@visibleForTesting
-final class HeldFrames<F> {
-  HeldFrames(this._release);
-
-  final void Function(F frame) _release;
-  final _held = <(int, F)>[];
-
-  int get length => _held.length;
-
-  /// Holds [frame] of [slot] as the one on screen.
-  void add(int slot, F frame) => _held.add((slot, frame));
-
-  /// Releases the replaced frames whose slots [inUse] reports free. The
-  /// frame on screen stays.
-  void releaseFree(bool Function(int slot) inUse) {
-    if (_held.length < 2) return;
-    final onScreen = _held.removeLast();
-    _held.removeWhere((held) {
-      final (slot, frame) = held;
-      if (inUse(slot)) return false;
-      _release(frame);
-      return true;
-    });
-    _held.add(onScreen);
-  }
-
-  /// Releases every frame.
-  void releaseAll() {
-    final frames = [..._held];
-    _held.clear();
-    for (final (_, frame) in frames) {
-      _release(frame);
-    }
-  }
-}
-
 /// Renders on the session's core worker through Metal into a ring of
 /// [ringSlotCount] BGRA8 IOSurfaces that the C library allocates and exports.
 /// Flutter samples the surface of the frame on screen directly, without a
 /// copy, so that frame stays acquired, and a frame it replaced is released
 /// once Flutter no longer samples its slot.
 final class _IoSurfaceRingTarget extends FrameTarget {
-  _IoSurfaceRingTarget() : _textureId = IosPlugin.createTexture();
+  _IoSurfaceRingTarget() : _textureId = DarwinPlugin.createTexture();
 
   /// The registered texture, which changes when the map wakes.
   int _textureId;
@@ -147,7 +105,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
     final int slot;
     try {
       slot = frame.withIoSurface((view) {
-        IosPlugin.presentTexture(
+        DarwinPlugin.presentTexture(
           _textureId,
           ring: _ring,
           slot: view.slot,
@@ -165,7 +123,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   }
 
   void _releaseFree() =>
-      _held.releaseFree((slot) => IosPlugin.slotInUse(_textureId, slot));
+      _held.releaseFree((slot) => DarwinPlugin.slotInUse(_textureId, slot));
 
   /// Checks for free slots while every slot is held, as MapLibre then waits
   /// for one to render the next frame. With a slot free, the next present
@@ -200,7 +158,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   @override
   void restoreTexture() {
     if (_registered) return;
-    _textureId = IosPlugin.createTexture();
+    _textureId = DarwinPlugin.createTexture();
     _registered = true;
   }
 
@@ -213,6 +171,6 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   void _disposeTexture() {
     if (!_registered) return;
     _registered = false;
-    IosPlugin.disposeTexture(_textureId);
+    DarwinPlugin.disposeTexture(_textureId);
   }
 }
