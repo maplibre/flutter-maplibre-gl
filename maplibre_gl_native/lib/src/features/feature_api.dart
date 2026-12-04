@@ -478,8 +478,10 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
       sourceLayer,
       featureId: featureId,
     );
+    // The map answers an empty state for a feature without one, where the
+    // SDKs answer null.
     return switch (await map.getFeatureState(selector)) {
-      final Map<dynamic, dynamic> state => {
+      final Map<dynamic, dynamic> state when state.isNotEmpty => {
         for (final MapEntry(:key, :value) in state.entries) '$key': value,
       },
       _ => null,
