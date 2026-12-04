@@ -111,7 +111,9 @@ abstract final class CameraCodec {
     return values.every(finite) ? null : nonFiniteValues;
   }
 
-  /// The camera that [update] asks for, given the map's [current] camera.
+  /// The camera that [update] asks for, given the map's [current] camera,
+  /// which only the updates relative to it read: an absolute one starts
+  /// without waiting for the map.
   ///
   /// [fitBounds] answers the camera that shows a bounds with a padding, which
   /// only the map can work out. Throws a [PlatformException] with code
@@ -119,7 +121,7 @@ abstract final class CameraCodec {
   /// platforms do.
   static Future<mln.CameraOptions> target(
     CameraUpdate update, {
-    required mln.Camera current,
+    required Future<mln.Camera> Function() current,
     required mln.ScreenPoint viewCenter,
     required Future<mln.CameraOptions> Function(
       mln.LatLngBounds bounds,
@@ -166,14 +168,14 @@ abstract final class CameraCodec {
         ),
       ),
       ['zoomBy', final amount] => mln.CameraOptions(
-        zoom: current.zoom + d(amount),
+        zoom: (await current()).zoom + d(amount),
       ),
       ['zoomBy', final amount, final List<dynamic> focus] => mln.CameraOptions(
-        zoom: current.zoom + d(amount),
+        zoom: (await current()).zoom + d(amount),
         anchor: mln.ScreenPoint(x: d(focus[0]), y: d(focus[1])),
       ),
-      ['zoomIn'] => mln.CameraOptions(zoom: current.zoom + 1),
-      ['zoomOut'] => mln.CameraOptions(zoom: current.zoom - 1),
+      ['zoomIn'] => mln.CameraOptions(zoom: (await current()).zoom + 1),
+      ['zoomOut'] => mln.CameraOptions(zoom: (await current()).zoom - 1),
       ['zoomTo', final zoom] => mln.CameraOptions(zoom: d(zoom)),
       ['bearingTo', final bearing] => mln.CameraOptions(bearing: d(bearing)),
       ['tiltTo', final tilt] => mln.CameraOptions(
