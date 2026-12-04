@@ -156,6 +156,26 @@ void main() {
     expect(state.gliding, isFalse);
     expect(state.shown?.position, const LatLng(2, -179));
 
+    // The same place with a new accuracy, as a slider sends it many times
+    // a second: the glide goes on and the camera is not moved again.
+    now = const Duration(milliseconds: 2500);
+    state.setManual(at(5, 5));
+    now += const Duration(milliseconds: 100);
+    final follows = glides.length;
+    for (var i = 0; i < 5; i++) {
+      now += const Duration(milliseconds: 16);
+      state.setManual(
+        ManualLocationUpdate(
+          target: const LatLng(5, 5),
+          horizontalAccuracy: 50.0 + i,
+        ),
+      );
+    }
+    expect(glides, hasLength(follows));
+    expect(reported.last, const LatLng(5, 5));
+    expect(state.gliding, isTrue);
+    expect(state.shown?.horizontalAccuracy, 54);
+
     // A long pause glides for at most two seconds.
     now += const Duration(minutes: 1);
     state.setManual(at(3, -178));

@@ -201,6 +201,19 @@ final class UserLocationState extends ChangeNotifier {
       _location = location;
       return;
     }
+    final target = _location;
+    if (target != null &&
+        _lastShownAt != null &&
+        target.position == location.position &&
+        target.bearing == location.bearing) {
+      // The same place again, with other details such as the accuracy: the
+      // puck and the camera keep going, only the details change.
+      _location = location;
+      if (_from case final from?) _from = _withDetailsOf(from, location);
+      onLocation(location);
+      notifyListeners();
+      return;
+    }
     final now = _clock();
     final last = _lastShownAt;
     _from = _at(now);
@@ -296,3 +309,16 @@ UserLocation _lerp(UserLocation from, UserLocation to, double t) {
     heading: to.heading,
   );
 }
+
+/// [location] with the details of [other] but its own position and bearing.
+UserLocation _withDetailsOf(UserLocation location, UserLocation other) =>
+    UserLocation(
+      position: location.position,
+      altitude: other.altitude,
+      bearing: location.bearing,
+      speed: other.speed,
+      horizontalAccuracy: other.horizontalAccuracy,
+      verticalAccuracy: other.verticalAccuracy,
+      timestamp: other.timestamp,
+      heading: other.heading,
+    );
