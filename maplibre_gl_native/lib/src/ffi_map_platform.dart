@@ -14,6 +14,7 @@ import 'package:maplibre_gl_native/src/frame_pacing.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
 import 'package:maplibre_gl_native/src/ornaments/ornaments.dart';
 import 'package:maplibre_gl_native/src/style/style_api.dart';
+import 'package:maplibre_gl_native/src/style/style_errors.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
@@ -269,6 +270,7 @@ class FfiMapPlatform extends MapLibrePlatform
   @override
   Future<List<dynamic>> getLayerIds() async {
     final renderer = await _ready.future;
+    _checkStyleKept();
     final layers = await renderer.map.listStyleLayers();
     return [for (final layer in layers) layer.id];
   }
@@ -276,8 +278,15 @@ class FfiMapPlatform extends MapLibrePlatform
   @override
   Future<List<dynamic>> getSourceIds() async {
     final renderer = await _ready.future;
+    _checkStyleKept();
     final sources = await renderer.map.listStyleSources();
     return [for (final source in sources) source.id];
+  }
+
+  /// Answers STYLE_NOT_READY after a style the map refused: the layers and
+  /// sources it still has belong to the old style, which the SDKs drop.
+  void _checkStyleKept() {
+    if (_styleRejected) throw StyleErrors.styleNotReady();
   }
 
   // Events -------------------------------------------------------------------
