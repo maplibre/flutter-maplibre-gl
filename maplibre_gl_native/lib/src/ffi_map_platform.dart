@@ -132,7 +132,7 @@ class FfiMapPlatform extends MapLibrePlatform
         }
         _applyCameraLimits(map, options);
         final style = creationParams['styleString'] as String?;
-        if (style != null) _setStyle(map, style);
+        if (style != null) await _setStyle(map, style);
       },
     );
     if (_disposed) {
@@ -221,12 +221,26 @@ class FfiMapPlatform extends MapLibrePlatform
 
   // Style --------------------------------------------------------------------
 
-  static void _setStyle(mln.MapHandle map, String style) {
+  @override
+  bool get styleRejected => _styleRejected;
+  var _styleRejected = false;
+
+  /// Hands [style], a URL or a style JSON, to the map. Notes JSON that the
+  /// map refuses in [styleRejected].
+  Future<void> _setStyle(mln.MapHandle map, String style) async {
+    _styleRejected = false;
     final trimmed = style.trimLeft();
-    if (trimmed.startsWith('{')) {
-      map.discarding.setStyleJson(jsonDecode(trimmed));
-    } else {
+    if (!trimmed.startsWith('{')) {
       map.discarding.setStyleUrl(style);
+      return;
+    }
+    try {
+      await map.setStyleJson(jsonDecode(trimmed));
+    } on FormatException {
+      _styleRejected = true;
+    } on mln.MaplibreException catch (error) {
+      if (error.status != mln.Status.invalidArgument) rethrow;
+      _styleRejected = true;
     }
   }
 
@@ -237,7 +251,7 @@ class FfiMapPlatform extends MapLibrePlatform
     // filters and GeoJSON data the style mixin keeps for it.
     interactiveLayerIds.clear();
     resetStyleState();
-    _setStyle(renderer.map, styleString);
+    await _setStyle(renderer.map, styleString);
   }
 
   @override

@@ -46,6 +46,9 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     });
   }
 
+  /// Whether the style is loaded and is the one the app set last.
+  bool get _styleUsable => _styleLoaded && !styleRejected;
+
   /// The widget's `dragEnabled`, from the creation parameters.
   void configureFeatureDrag({required bool dragEnabled}) {
     _watchStyle();
@@ -123,7 +126,7 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     required bool draggableOnly,
   }) async {
     final interactive = interactiveLayerIds;
-    if (!_styleLoaded || isDisposed || interactive.isEmpty) return null;
+    if (!_styleUsable || isDisposed || interactive.isEmpty) return null;
     try {
       final map = await readyMap;
       final styleLayers = await map.listStyleLayers();
@@ -375,7 +378,7 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
   // Feature state -------------------------------------------------------------
 
   void _checkStyle() {
-    if (!_styleLoaded) throw FeatureErrors.styleNotLoaded();
+    if (!_styleUsable) throw FeatureErrors.styleNotLoaded();
   }
 
   /// The selector of a feature state call, once the checks of Android
@@ -530,7 +533,7 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
   @override
   Future<Uint8List> takeSnapshot({int? width, int? height}) async {
     final map = await readyMap;
-    if (!_styleLoaded) {
+    if (!_styleUsable) {
       throw PlatformException(
         code: FeatureErrors.styleNotReady,
         message: 'Map style is not loaded',
