@@ -215,6 +215,11 @@ class FfiMapPlatform extends MapLibrePlatform
     _applyOptions(optionsUpdate);
     final renderer = await _ready.future;
     _applyCameraLimits(renderer.map, optionsUpdate);
+    // A rebuilt widget with a new styleString loads it, as on Android, iOS
+    // and web.
+    if (optionsUpdate['styleString'] case final String style) {
+      await setStyle(style);
+    }
     return _trackedPosition();
   }
 
