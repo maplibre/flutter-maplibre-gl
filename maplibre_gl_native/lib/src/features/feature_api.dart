@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' show Point;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show AssetImage, ImageConfiguration;
 import 'package:flutter/services.dart';
 import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/features/feature_codec.dart';
@@ -42,8 +43,50 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
           _styleLoaded = false;
         case mln.RuntimeEventType.mapStyleLoaded:
           _styleLoaded = true;
+        case mln.RuntimeEventType.mapStyleImageMissing:
+          if (event.payload case mln.RuntimeEventPayloadStyleImage(
+            :final value,
+          )) {
+            unawaited(_loadAssetIcon(value.imageId));
+          }
       }
     });
+  }
+
+  /// Loads an icon the style names by its Flutter asset path, as Android and
+  /// iOS do. With resolution variants it is sized like `Image.asset`: the
+  /// file `AssetImage` picks, at its own ratio. Without them it keeps the
+  /// addImage default, one image pixel per device pixel.
+  Future<void> _loadAssetIcon(String imageId) async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      final variants = manifest.getAssetVariants(imageId);
+      if (variants == null) return;
+      final map = await readyMap;
+      final deviceRatio = map.getSnapshot().view.extent.scaleFactor;
+      final key = await AssetImage(
+        imageId,
+      ).obtainKey(ImageConfiguration(devicePixelRatio: deviceRatio));
+      final hasVariants = variants.any(
+        (variant) => variant.targetDevicePixelRatio != null,
+      );
+      final data = await rootBundle.load(key.name);
+      final image = await decodeImage(Uint8List.sublistView(data));
+      if (image == null || isDisposed) return;
+      await map.setStyleImage(
+        imageId,
+        image,
+        options: mln.StyleImageOptions(
+          pixelRatio: androidImagePixelRatio(
+            hasVariants ? key.scale : deviceRatio,
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      debugPrint(
+        'maplibre_gl_native: could not load the asset icon $imageId: $error',
+      );
+    }
   }
 
   /// Whether the style is loaded and is the one the app set last.
