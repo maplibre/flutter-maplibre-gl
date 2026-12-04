@@ -144,8 +144,15 @@ the SDK engine: MapLibre Native does not implement them yet. See
 
 ### User location
 
-[User location](user-location.md) is not available yet. `myLocationEnabled`
-shows no puck, and the location calls in the table below throw.
+The engine has no location of its own. The puck shows only with
+`locationSource: ManualLocationSource()`, fed by `updateManualLocation`; with
+the device location nothing appears. The other [user location](user-location.md)
+calls, the tracking modes and their errors work as on Android.
+
+Flutter draws the puck over the map, as the web does with markers, and it
+glides from one location to the next. The engine reads no compass: in the
+compass render and tracking modes, the arrow and the camera follow the
+`bearing` of each update.
 
 ### Calls not implemented yet
 
@@ -153,8 +160,6 @@ These controller calls throw `UnimplementedError` on the FFI engine:
 
 | Area | Calls |
 | --- | --- |
-| User location | `updateMyLocationTrackingMode`, `setTrackingCameraOptions`, `requestMyLocationLatLng`, `setManualLocation` |
-| Language | `setMapLanguage`, `matchMapLanguageWithDeviceDefault` |
 | Network and cache | `setCustomHeaders`, `getCustomHeaders`, `invalidateAmbientCache` |
 
 Everything else, including camera, gestures, style, sources, layers, images,
