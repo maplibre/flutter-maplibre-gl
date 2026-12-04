@@ -870,6 +870,42 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     };
   });
 
+  // Language -----------------------------------------------------------------
+
+  /// A text field that reads a name in some language, such as `name:en`.
+  static final _languageField = RegExp('name:[a-z]+');
+
+  /// Shows the labels in [language], as Android and web do: every symbol
+  /// layer whose text field reads a `name:xx` property reads
+  /// `name:<language>` instead, then `name:latin`, then `name`. Other layers
+  /// and a map without a style are left as they are.
+  @override
+  Future<void> setMapLanguage(String language) async {
+    final map = await _map();
+    final List<mln.StyleLayerInfo> layers;
+    try {
+      layers = await map.listStyleLayers();
+    } on mln.MaplibreException catch (error) {
+      if (error.status == mln.Status.invalidState) return;
+      rethrow;
+    }
+    for (final layer in layers) {
+      if (layer.type != 'symbol') continue;
+      final field = await map.getStyleLayerProperty(layer.id, 'text-field');
+      if (field == null || !_languageField.hasMatch('$field')) continue;
+      await map.setStyleLayerProperty(layer.id, 'text-field', [
+        'coalesce',
+        ['get', 'name:$language'],
+        ['get', 'name:latin'],
+        ['get', 'name'],
+      ]);
+    }
+  }
+
+  @override
+  Future<void> matchMapLanguageWithDeviceDefault() =>
+      setMapLanguage(PlatformDispatcher.instance.locale.languageCode);
+
   // Helpers ------------------------------------------------------------------
 
   /// The length of JSON text above which [editGeoJsonSource] decodes it on a
