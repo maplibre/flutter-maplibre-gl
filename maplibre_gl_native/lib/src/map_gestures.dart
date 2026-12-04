@@ -7,16 +7,22 @@ import 'package:flutter/widgets.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 
 /// Which gestures move the camera, from the `MapLibreMap` options. Read at
-/// each step, so a change applies from the next one.
-final class GestureFlags {
+/// each step, so a change applies from the next one. It notifies when
+/// [doubleTapZooms] changes, which decides whether a tap waits to be told
+/// from a double tap.
+final class GestureFlags extends ChangeNotifier {
   bool scroll = true;
   bool zoom = true;
   bool rotate = true;
   bool tilt = true;
   bool doubleClickZoom = true;
 
+  /// Whether a double tap zooms in.
+  bool get doubleTapZooms => zoom && doubleClickZoom;
+
   /// Applies the gesture keys of a maplibre_gl options map.
   void apply(Map<String, dynamic> options) {
+    final zoomed = doubleTapZooms;
     void set(String key, void Function(bool value) setter) {
       if (options[key] case final bool value) setter(value);
     }
@@ -26,6 +32,7 @@ final class GestureFlags {
     set('rotateGesturesEnabled', (v) => rotate = v);
     set('tiltGesturesEnabled', (v) => tilt = v);
     set('doubleClickZoomEnabled', (v) => doubleClickZoom = v);
+    if (doubleTapZooms != zoomed) notifyListeners();
   }
 }
 
@@ -104,7 +111,9 @@ class _MapGesturesState extends State<MapGestures> {
   Offset _twoFingerTravel = Offset.zero;
   _TwoFingerMode _mode = _TwoFingerMode.undecided;
   Timer? _tickTimer;
-  var _frameTickScheduled = false;
+
+  /// The frame callback of the next tick, cancelled if the map goes away.
+  int? _frameTick;
   Offset? _doubleTapAt;
 
   /// Whether a gesture or its glide is moving the camera, and whether
@@ -122,9 +131,39 @@ class _MapGesturesState extends State<MapGestures> {
   /// level per notch of about 50 pixels, as the C API recommends.
   static const _wheelPixelsPerLevel = 150.0;
 
+  /// Whether the detector listens for double taps, which holds each tap
+  /// back until a second one can no longer come.
+  late bool _doubleTaps = widget.flags.doubleTapZooms;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.flags.addListener(_onFlags);
+  }
+
+  @override
+  void didUpdateWidget(MapGestures old) {
+    super.didUpdateWidget(old);
+    if (identical(old.flags, widget.flags)) return;
+    old.flags.removeListener(_onFlags);
+    widget.flags.addListener(_onFlags);
+    _onFlags();
+  }
+
+  /// With double-tap zoom off, a tap is reported as soon as the finger
+  /// lifts, as on Android and iOS.
+  void _onFlags() {
+    final doubleTaps = widget.flags.doubleTapZooms;
+    if (doubleTaps != _doubleTaps) setState(() => _doubleTaps = doubleTaps);
+  }
+
   @override
   void dispose() {
+    widget.flags.removeListener(_onFlags);
     _tickTimer?.cancel();
+    if (_frameTick case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
     _recognizer.release();
     super.dispose();
   }
@@ -138,14 +177,13 @@ class _MapGesturesState extends State<MapGestures> {
     if (!mounted) return;
     switch (result.nextTick) {
       case GestureNextTick.frame:
-        if (_frameTickScheduled) return;
-        _frameTickScheduled = true;
-        SchedulerBinding.instance
-          ..scheduleFrameCallback((_) {
-            _frameTickScheduled = false;
-            if (mounted) _schedule(_recognizer.tick(_now));
-          })
-          ..scheduleFrame();
+        if (_frameTick != null) return;
+        final scheduler = SchedulerBinding.instance;
+        _frameTick = scheduler.scheduleFrameCallback((_) {
+          _frameTick = null;
+          if (mounted) _schedule(_recognizer.tick(_now));
+        });
+        scheduler.scheduleFrame();
       case GestureNextTick.at:
         _tickTimer?.cancel();
         final waitMs = math.max(0, result.nextTickMs - _now);
@@ -156,7 +194,7 @@ class _MapGesturesState extends State<MapGestures> {
           },
         );
       default:
-        if (_moving && !_pointersDown && !_frameTickScheduled) {
+        if (_moving && !_pointersDown && _frameTick == null) {
           _moving = false;
           widget.onGestureEnd?.call();
         }
@@ -361,8 +399,10 @@ class _MapGesturesState extends State<MapGestures> {
     onLongPressStart: widget.onLongPress == null
         ? null
         : (details) => widget.onLongPress!(details.localPosition),
-    onDoubleTapDown: (details) => _doubleTapAt = details.localPosition,
-    onDoubleTap: _onDoubleTap,
+    onDoubleTapDown: _doubleTaps
+        ? (details) => _doubleTapAt = details.localPosition
+        : null,
+    onDoubleTap: _doubleTaps ? _onDoubleTap : null,
     child: widget.child,
   );
 }

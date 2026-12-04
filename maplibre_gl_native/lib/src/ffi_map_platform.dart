@@ -900,6 +900,7 @@ class FfiMapPlatform extends MapLibrePlatform
     _projection?.release();
     _projection = null;
     shownCamera.dispose();
+    gestureFlags.dispose();
     userLocation.dispose();
     textureId.dispose();
     ornamentCamera.dispose();
