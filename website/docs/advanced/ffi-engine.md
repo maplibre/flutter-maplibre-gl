@@ -35,8 +35,9 @@ Measured on an Android emulator, so these are ratios rather than device numbers
 | 20,000 point GeoJSON, from the call to the map idle | 122 ms | 84 ms |
 | Peak memory while loading those points | 581 MB | 453 MB |
 
-<!-- Camera and live update numbers wait for a run where both engines draw the
-same labels: on this emulator the FFI engine draws no text (mln-rs#1347). -->
+<!-- Camera and live update numbers wait for a new run: the runs above used
+maplibre_native_ffi 0.202612.0, which drew no labels on this emulator
+(mln-rs#1347, fixed in 0.202612.1). -->
 
 ## Turn it on
 
@@ -159,12 +160,6 @@ These controller calls throw `UnimplementedError` on the FFI engine:
 Everything else, including camera, gestures, style, sources, layers, images,
 feature state, queries, snapshots and the offline functions, works as with the
 SDK engine.
-
-### Labels on the Android emulator
-
-On the Android emulator with the host GPU, labels may not be drawn. Start the
-emulator with software rendering (`-gpu swiftshader_indirect`) when you test
-this engine.
 
 ## Frame pacing
 
