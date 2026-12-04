@@ -1,0 +1,35 @@
+name: maplibre_gl_native
+description: "Experimental engine for maplibre_gl that renders with the MapLibre Native C API through dart:ffi. Opt in with MapLibreGlNative.use()."
+version: 0.0.1
+publish_to: 'none'
+repository: https://github.com/maplibre/flutter-maplibre-gl
+issue_tracker: https://github.com/maplibre/flutter-maplibre-gl/issues
+resolution: workspace
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: '>=3.44.0'
+
+dependencies:
+  ffi: ^2.2.0
+  flutter:
+    sdk: flutter
+  jni: ^1.2.1
+  maplibre_gl_platform_interface: ^0.28.1
+  # Pinned exactly: until its version reaches 1.0, any release may break the
+  # API, so every bump is a deliberate change.
+  maplibre_native_ffi: 0.202612.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^10.2.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: org.maplibre.maplibreglnative
+        pluginClass: MapLibreGlNativePlugin
+      ios:
+        pluginClass: MapLibreGlNativePlugin

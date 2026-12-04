@@ -58,6 +58,9 @@ jobs:
               - 'maplibre_gl/pubspec.yaml'
               - 'maplibre_gl_platform_interface/lib/**'
               - 'maplibre_gl_platform_interface/pubspec.yaml'
+              # The example depends on the FFI backend on every platform.
+              - 'maplibre_gl_native/lib/**'
+              - 'maplibre_gl_native/pubspec.yaml'
               # Every platform resolves it, through maplibre_gl's dependencies.
               - 'maplibre_gl_web/pubspec.yaml'
               - 'maplibre_gl_example/lib/**'
@@ -68,12 +71,14 @@ jobs:
             android:
               - *shared
               - 'maplibre_gl/android/**'
+              - 'maplibre_gl_native/android/**'
               - 'maplibre_gl_example/android/**'
               - 'maplibre_gl_example/integration_test/!(*_web_test).dart'
               - 'maplibre_gl_example/integration_test/support/**'
             ios:
               - *shared
               - 'maplibre_gl/ios/**'
+              - 'maplibre_gl_native/ios/**'
               - 'maplibre_gl_example/ios/**'
               - 'maplibre_gl_example/integration_test/!(*_web_test).dart'
               - 'maplibre_gl_example/integration_test/support/**'
@@ -87,6 +92,7 @@ jobs:
               - 'maplibre_gl/**'
               - 'maplibre_gl_platform_interface/**'
               - 'maplibre_gl_web/**'
+              - 'maplibre_gl_native/**'
               - 'maplibre_gl_example/**'
               - 'scripts/**'
               - 'pubspec.yaml'
@@ -176,11 +182,20 @@ jobs:
             --web-browser-flag=--force-device-scale-factor=2 || status=1
           exit $status
 
+  # Android and iOS run the suite on both backends: the default SDK one and
+  # the experimental FFI one (maplibre_gl_native, --dart-define=FFI=true).
+  # While the FFI backend is experimental, its leg must not block the merge:
+  # its test step may fail, which only leaves a warning, and stops after an
+  # hour, so a hang cannot hold up "CI result".
   integration-android:
-    name: "Integration tests (Android emulator)"
+    name: "Integration tests (Android emulator, ${{ matrix.backend }})"
     needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [sdk, ffi]
     steps:
       - uses: actions/checkout@v6
       - name: Enable KVM
@@ -201,6 +216,9 @@ jobs:
         with:
           run-bootstrap: true
       - name: Run integration tests
+        id: tests
+        continue-on-error: ${{ matrix.backend == 'ffi' }}
+        timeout-minutes: ${{ matrix.backend == 'ffi' && 60 || 360 }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -209,7 +227,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           working-directory: maplibre_gl_example
-          script: flutter test integration_test/all_tests.dart -d emulator-5554
+          script: flutter test integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }}
+      - name: Report FFI failures
+        if: matrix.backend == 'ffi' && steps.tests.outcome != 'success'
+        run: echo "::warning::Integration tests failed on the experimental FFI backend (not blocking)."
 
   build-android:
     name: "Build Android apk"
@@ -297,11 +318,17 @@ jobs:
   # Also the iOS build check: a simulator build is a debug build, the same one
   # these tests compile, so a separate build job would only spend a second
   # macOS runner.
+  # The runner is arm64, and so is its simulator: the FFI backend's native
+  # library ships no x86_64 simulator slice.
   integration-ios:
-    name: "Integration tests (iOS simulator)"
+    name: "Integration tests (iOS simulator, ${{ matrix.backend }})"
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [sdk, ffi]
     steps:
       - uses: actions/checkout@v6
       - uses: subosito/flutter-action@v2
@@ -323,8 +350,14 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Run integration tests
+        id: tests
+        continue-on-error: ${{ matrix.backend == 'ffi' }}
+        timeout-minutes: ${{ matrix.backend == 'ffi' && 60 || 360 }}
         working-directory: maplibre_gl_example
-        run: flutter test integration_test/all_tests.dart -d ${{ steps.simulator.outputs.udid }}
+        run: flutter test integration_test/all_tests.dart -d ${{ steps.simulator.outputs.udid }} --dart-define=FFI=${{ matrix.backend == 'ffi' }}
+      - name: Report FFI failures
+        if: matrix.backend == 'ffi' && steps.tests.outcome != 'success'
+        run: echo "::warning::Integration tests failed on the experimental FFI backend (not blocking)."
 
   # On main, build web in release mode and upload it so the docs deploy can
   # reuse it (no second web build). On PRs/other branches, a plain web build:
