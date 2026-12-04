@@ -433,16 +433,68 @@ class FfiMapPlatform extends MapLibrePlatform
       update,
       current: current,
       viewCenter: mln.ScreenPoint(x: extent.width / 2, y: extent.height / 2),
-      fitBounds: (bounds, padding) => renderer.map.cameraForLatLngBounds(
-        bounds,
-        fitOptions: mln.CameraFitOptions(
-          padding: padding,
+      fitBounds: (bounds, padding) =>
+          _fitBounds(renderer, current, bounds, padding),
+      latLngAt: _projectionOf().latLngForPixel,
+    );
+  }
+
+  /// The camera that shows [bounds] in the area that [padding] and the
+  /// content insets leave, as on Android and iOS. The padding lasts for this
+  /// move only: the camera keeps the content insets as its padding.
+  Future<mln.CameraOptions> _fitBounds(
+    MapRenderer renderer,
+    mln.Camera current,
+    mln.LatLngBounds bounds,
+    mln.EdgeInsets padding,
+  ) async {
+    final insets = current.padding;
+    final total = mln.EdgeInsets(
+      top: insets.top + padding.top,
+      left: insets.left + padding.left,
+      bottom: insets.bottom + padding.bottom,
+      right: insets.right + padding.right,
+    );
+    final fitted = await renderer.map.cameraForLatLngBounds(
+      bounds,
+      fitOptions: mln.CameraFitOptions(
+        padding: total,
+        bearing: current.bearing,
+        pitch: current.pitch,
+      ),
+    );
+    // The fitted camera has the bounds in the middle of the padded area. The
+    // same view with the insets as padding has at its center the point in
+    // the middle of the insets' area.
+    final extent = renderer.extent;
+    final projection = renderer.map.projectionCreate(
+      view: renderer.map.getSnapshot().view,
+    );
+    try {
+      projection.setCamera(
+        mln.CameraOptions(
+          center: fitted.center,
+          padding: total,
+          zoom: fitted.zoom,
           bearing: current.bearing,
           pitch: current.pitch,
         ),
-      ),
-      latLngAt: _projectionOf().latLngForPixel,
-    );
+      );
+      return mln.CameraOptions(
+        center: projection.latLngForPixel(
+          mln.ScreenPoint(
+            x: insets.left + (extent.width - insets.left - insets.right) / 2,
+            y: insets.top + (extent.height - insets.top - insets.bottom) / 2,
+          ),
+        ),
+        padding: insets,
+        zoom: fitted.zoom,
+        bearing: current.bearing,
+        pitch: current.pitch,
+      );
+    } finally {
+      projection.release();
+    }
   }
 
   /// Moves the camera, and answers true once it arrives or false when
@@ -712,6 +764,9 @@ class FfiMapPlatform extends MapLibrePlatform
       bottom: insets.bottom,
       right: insets.right,
     );
+    // New insets stop the move under way, as on Android and iOS, even when
+    // they jump: a jump that sets only the padding lets a flight go on.
+    await renderer.map.cancelCameraTransitions();
     await renderer.map.updateCamera(
       mln.CameraUpdate(
         mode: animated ? mln.CameraUpdateMode.ease : mln.CameraUpdateMode.jump,
