@@ -235,10 +235,10 @@ class FfiMapPlatform extends MapLibrePlatform
     return _trackedPosition();
   }
 
-  /// The camera shown, for the controller's `cameraPosition`. Null without
+  /// The map's camera, for the controller's `cameraPosition`. Null without
   /// `trackCameraPosition`, as Android and iOS answer it.
   CameraPosition? _trackedPosition() {
-    final camera = shownCamera.value;
+    final camera = _mapCamera ?? shownCamera.value;
     if (!_trackCameraPosition || camera == null) return null;
     return CameraCodec.position(camera);
   }
@@ -312,6 +312,10 @@ class FfiMapPlatform extends MapLibrePlatform
         unawaited(_loadAttributions());
       case mln.RuntimeEventType.mapIdle:
         onMapIdlePlatform(null);
+      case mln.RuntimeEventType.mapCameraWillChange ||
+          mln.RuntimeEventType.mapCameraIsChanging ||
+          mln.RuntimeEventType.mapCameraDidChange:
+        _onCameraChange();
       case mln.RuntimeEventType.mapLoadingFailed:
         debugPrint('maplibre_gl_native: loading failed: ${event.message}');
       // Logged as MapLibre Android logs them: a style can't show its labels
@@ -344,9 +348,8 @@ class FfiMapPlatform extends MapLibrePlatform
     ),
   );
 
-  /// Follows the camera through the frames that reach the screen: a move
-  /// starts with the first frame whose camera changed and ends once the
-  /// camera stays still for [_idleDelay] and no gesture holds it.
+  /// Keeps the camera of the frame on screen, which the ornaments, the puck
+  /// and the taps follow.
   void _onFrame(mln.RenderFrameResult frame) {
     if (_disposed) return;
     _shownView = frame.view;
@@ -354,14 +357,32 @@ class FfiMapPlatform extends MapLibrePlatform
     _projection = null;
     final camera = frame.view.camera;
     if (camera == shownCamera.value) return;
-    final first = shownCamera.value == null;
+    // The camera moves from the one the map first showed.
+    _mapCamera ??= camera;
     shownCamera.value = camera;
     ornamentCamera.value = OrnamentCamera(
       bearing: camera.bearing,
       zoom: camera.zoom,
       latitude: camera.center.latitude,
     );
-    if (first) return;
+  }
+
+  /// The map's camera as of its last camera event, ahead of the frame on
+  /// screen; null before the first frame.
+  mln.Camera? _mapCamera;
+
+  /// Follows the camera through the map's camera events, as the SDKs do: a
+  /// move starts with the first change and ends once the camera stays still
+  /// for [_idleDelay] and no gesture holds it. The events come as the map
+  /// moves the camera, before a frame draws it, so the callbacks don't wait
+  /// for the screen.
+  void _onCameraChange() {
+    final renderer = _renderer;
+    // Before the first frame the map is still setting up its camera.
+    if (_disposed || renderer == null || _mapCamera == null) return;
+    final camera = renderer.map.getSnapshot().view.camera;
+    if (camera == _mapCamera) return;
+    _mapCamera = camera;
     if (!_cameraMoving) {
       _cameraMoving = true;
       onCameraMoveStartedPlatform(
