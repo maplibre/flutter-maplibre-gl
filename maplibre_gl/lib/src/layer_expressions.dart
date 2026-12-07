@@ -59,8 +59,8 @@ class Expressions {
   /// Determines whether an item exists in an array or a substring exists in
   /// a string.
   ///
-  /// - [Measure
-  /// distances](https://maplibre.org/maplibre-gl-js/docs/examples/measure-distances/)
+  /// - [Select features with boxZoomEnd
+  /// callback](https://maplibre.org/maplibre-gl-js/docs/examples/select-features-with-boxzoomend-callback/)
   ///
   /// Sdk Support:
   ///   basic functionality with js, android, ios
@@ -181,6 +181,33 @@ class Expressions {
   /// Sdk Support:
   ///   basic functionality with js (not on ios, android)
   static const interpolateLab = "interpolate-lab";
+
+  /// Produces continuous, smooth results by interpolating between pairs of
+  /// input and output values ("stops"). Works like
+  /// [`interpolate`](https://maplibre.org/maplibre-style-spec/expressions/#interpolate),
+  /// but the output type must be `color` or `array<color>`, and the
+  /// interpolation is performed in the OKLCH color space as [CSS Color
+  /// 4](https://www.w3.org/TR/css-color-4/#interpolation) does it: hue
+  /// takes the shorter way around, a gray stop takes the other stop's hue,
+  /// and lightness and chroma are premultiplied by alpha. A result outside
+  /// sRGB is clipped like an `oklch()` color.
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  static const interpolateOklch = "interpolate-oklch";
+
+  /// Produces continuous, smooth results by interpolating between pairs of
+  /// input and output values ("stops"). Works like
+  /// [`interpolate`](https://maplibre.org/maplibre-style-spec/expressions/#interpolate),
+  /// but the output type must be `color` or `array<color>`, and the
+  /// interpolation is performed in the OKLAB color space as [CSS Color
+  /// 4](https://www.w3.org/TR/css-color-4/#interpolation) does it:
+  /// lightness, a and b are premultiplied by alpha. A result outside sRGB
+  /// is clipped like an `oklab()` color.
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  static const interpolateOklab = "interpolate-oklab";
 
   /// Returns the mathematical constant ln(2).
   ///
@@ -462,6 +489,22 @@ class Expressions {
   /// Sdk Support:
   ///   basic functionality with js, android, ios
   static const zoom = "zoom";
+
+  /// Returns the current pitch of the map in degrees. It can be used only
+  /// in the filter of a symbol layer, where it is evaluated each time
+  /// symbols are placed.
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  static const pitch = "pitch";
+
+  /// Returns the current bearing of the map in degrees. It can be used only
+  /// in the filter of a symbol layer, where it is evaluated each time
+  /// symbols are placed.
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  static const bearing = "bearing";
 
   /// Gets the kernel density estimation of a pixel in a heatmap layer,
   /// which is a relative measure of how many data points are crowded around
