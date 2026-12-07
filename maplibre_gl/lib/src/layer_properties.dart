@@ -1563,6 +1563,53 @@ class LineLayerProperties implements LayerProperties {
   ///      blending. Multiplies or screens colors depending on the colors
   ///      underneath, preserving highlights and shadows while adding
   ///      contrast.
+  ///   "difference"
+  ///      [Difference](https://www.w3.org/TR/compositing-1/#blendingdifference)
+  ///      blending. Subtracts the darker of the layer color and the color
+  ///      underneath from the lighter one. Identical colors give black.
+  ///      Useful for spotting changes between two images of the same place.
+  ///   "exclusion"
+  ///      [Exclusion](https://www.w3.org/TR/compositing-1/#blendingexclusion)
+  ///      blending. Similar to `difference`, with lower contrast in the
+  ///      mid-tones.
+  ///   "soft-light"
+  ///      [Soft-light](https://www.w3.org/TR/compositing-1/#blendingsoftlight)
+  ///      blending. Darkens or lightens the colors underneath depending on
+  ///      the layer color, like a diffused spotlight. A gentler
+  ///      `hard-light`. Useful for shading imagery with a hillshade.
+  ///   "hard-light"
+  ///      [Hard-light](https://www.w3.org/TR/compositing-1/#blendinghardlight)
+  ///      blending. Multiplies or screens colors depending on the layer
+  ///      color, like a harsh spotlight. The same as `overlay` with the
+  ///      layer and the content underneath swapped.
+  ///   "darken"
+  ///      [Darken](https://www.w3.org/TR/compositing-1/#blendingdarken)
+  ///      blending. Keeps the darker of the layer color and the color
+  ///      underneath, per channel. Useful for combining two images so that
+  ///      bright areas such as clouds drop out.
+  ///   "lighten"
+  ///      [Lighten](https://www.w3.org/TR/compositing-1/#blendinglighten)
+  ///      blending. Keeps the lighter of the layer color and the color
+  ///      underneath, per channel. Useful for combining two images so that
+  ///      dark areas such as shadows drop out.
+  ///   "color-dodge"
+  ///      [Color-dodge](https://www.w3.org/TR/compositing-1/#blendingcolordodge)
+  ///      blending. Brightens the colors underneath to reflect the layer
+  ///      color. Black in the layer leaves them unchanged.
+  ///   "color-burn"
+  ///      [Color-burn](https://www.w3.org/TR/compositing-1/#blendingcolorburn)
+  ///      blending. Darkens the colors underneath to reflect the layer
+  ///      color. White in the layer leaves them unchanged.
+  ///   "hue"
+  ///      [Hue](https://www.w3.org/TR/compositing-1/#blendinghue) blending.
+  ///      Creates a color with the hue of the layer and the saturation and
+  ///      luminosity of the content underneath. Gray content underneath
+  ///      stays gray.
+  ///   "saturation"
+  ///      [Saturation](https://www.w3.org/TR/compositing-1/#blendingsaturation)
+  ///      blending. Creates a color with the saturation of the layer and
+  ///      the hue and luminosity of the content underneath. A gray layer
+  ///      turns the content underneath gray.
   ///
   /// Sdk Support:
   ///   basic functionality on no platform yet
@@ -1970,6 +2017,53 @@ class FillLayerProperties implements LayerProperties {
   ///      blending. Multiplies or screens colors depending on the colors
   ///      underneath, preserving highlights and shadows while adding
   ///      contrast.
+  ///   "difference"
+  ///      [Difference](https://www.w3.org/TR/compositing-1/#blendingdifference)
+  ///      blending. Subtracts the darker of the layer color and the color
+  ///      underneath from the lighter one. Identical colors give black.
+  ///      Useful for spotting changes between two images of the same place.
+  ///   "exclusion"
+  ///      [Exclusion](https://www.w3.org/TR/compositing-1/#blendingexclusion)
+  ///      blending. Similar to `difference`, with lower contrast in the
+  ///      mid-tones.
+  ///   "soft-light"
+  ///      [Soft-light](https://www.w3.org/TR/compositing-1/#blendingsoftlight)
+  ///      blending. Darkens or lightens the colors underneath depending on
+  ///      the layer color, like a diffused spotlight. A gentler
+  ///      `hard-light`. Useful for shading imagery with a hillshade.
+  ///   "hard-light"
+  ///      [Hard-light](https://www.w3.org/TR/compositing-1/#blendinghardlight)
+  ///      blending. Multiplies or screens colors depending on the layer
+  ///      color, like a harsh spotlight. The same as `overlay` with the
+  ///      layer and the content underneath swapped.
+  ///   "darken"
+  ///      [Darken](https://www.w3.org/TR/compositing-1/#blendingdarken)
+  ///      blending. Keeps the darker of the layer color and the color
+  ///      underneath, per channel. Useful for combining two images so that
+  ///      bright areas such as clouds drop out.
+  ///   "lighten"
+  ///      [Lighten](https://www.w3.org/TR/compositing-1/#blendinglighten)
+  ///      blending. Keeps the lighter of the layer color and the color
+  ///      underneath, per channel. Useful for combining two images so that
+  ///      dark areas such as shadows drop out.
+  ///   "color-dodge"
+  ///      [Color-dodge](https://www.w3.org/TR/compositing-1/#blendingcolordodge)
+  ///      blending. Brightens the colors underneath to reflect the layer
+  ///      color. Black in the layer leaves them unchanged.
+  ///   "color-burn"
+  ///      [Color-burn](https://www.w3.org/TR/compositing-1/#blendingcolorburn)
+  ///      blending. Darkens the colors underneath to reflect the layer
+  ///      color. White in the layer leaves them unchanged.
+  ///   "hue"
+  ///      [Hue](https://www.w3.org/TR/compositing-1/#blendinghue) blending.
+  ///      Creates a color with the hue of the layer and the saturation and
+  ///      luminosity of the content underneath. Gray content underneath
+  ///      stays gray.
+  ///   "saturation"
+  ///      [Saturation](https://www.w3.org/TR/compositing-1/#blendingsaturation)
+  ///      blending. Creates a color with the saturation of the layer and
+  ///      the hue and luminosity of the content underneath. A gray layer
+  ///      turns the content underneath gray.
   ///
   /// Sdk Support:
   ///   basic functionality on no platform yet
@@ -2037,6 +2131,18 @@ class FillLayerProperties implements LayerProperties {
   ///   data-driven styling with js, android, ios
   final dynamic fillPattern;
 
+  /// The distance from each fill corner, measured along the adjacent edges,
+  /// that is replaced by a rounded corner. A value of `0` disables rounded
+  /// corners.
+  ///
+  /// Type: number
+  ///   default: 0
+  ///   minimum: 0
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  final dynamic fillRoundedCornerDistance;
+
   // Layout Properties
   /// Sorts features in ascending order based on this value. Features with a
   /// higher sort key will appear above features with a lower sort key.
@@ -2072,6 +2178,7 @@ class FillLayerProperties implements LayerProperties {
     this.fillTranslate,
     this.fillTranslateAnchor,
     this.fillPattern,
+    this.fillRoundedCornerDistance,
     this.fillSortKey,
     this.visibility,
   });
@@ -2087,6 +2194,8 @@ class FillLayerProperties implements LayerProperties {
       fillTranslate: changes.fillTranslate ?? fillTranslate,
       fillTranslateAnchor: changes.fillTranslateAnchor ?? fillTranslateAnchor,
       fillPattern: changes.fillPattern ?? fillPattern,
+      fillRoundedCornerDistance:
+          changes.fillRoundedCornerDistance ?? fillRoundedCornerDistance,
       fillSortKey: changes.fillSortKey ?? fillSortKey,
       visibility: changes.visibility ?? visibility,
     );
@@ -2110,6 +2219,7 @@ class FillLayerProperties implements LayerProperties {
     addIfPresent('fill-translate', fillTranslate);
     addIfPresent('fill-translate-anchor', fillTranslateAnchor);
     addIfPresent('fill-pattern', fillPattern);
+    addIfPresent('fill-rounded-corner-distance', fillRoundedCornerDistance);
     addIfPresent('fill-sort-key', fillSortKey);
     addIfPresent('visibility', visibility);
     return json;
@@ -2126,6 +2236,7 @@ class FillLayerProperties implements LayerProperties {
       fillTranslate: json['fill-translate'],
       fillTranslateAnchor: json['fill-translate-anchor'],
       fillPattern: json['fill-pattern'],
+      fillRoundedCornerDistance: json['fill-rounded-corner-distance'],
       fillSortKey: json['fill-sort-key'],
       visibility: json['visibility'],
     );
@@ -2134,9 +2245,9 @@ class FillLayerProperties implements LayerProperties {
 
 class FillExtrusionLayerProperties implements LayerProperties {
   // Paint Properties
-  /// The opacity of the entire fill extrusion layer. This is rendered on a
-  /// per-layer, not per-feature, basis, and data-driven styling is not
-  /// available.
+  /// The opacity of each extrusion. Where several extrusions overlap on
+  /// screen, only the surface closest to the camera is drawn, so they don't
+  /// show through each other.
   ///
   /// Type: number
   ///   default: 1
@@ -2145,6 +2256,7 @@ class FillExtrusionLayerProperties implements LayerProperties {
   ///
   /// Sdk Support:
   ///   basic functionality with js, android, ios
+  ///   data-driven styling on no platform yet
   final dynamic fillExtrusionOpacity;
 
   /// The base color of the extruded fill. The extrusion's surfaces will be
@@ -2152,7 +2264,7 @@ class FillExtrusionLayerProperties implements LayerProperties {
   /// `light` settings. If this color is specified as `rgba` with an alpha
   /// component, the alpha component will be ignored; use
   /// [`fill-extrusion-opacity`](https://maplibre.org/maplibre-style-spec/layers/#fill-extrusion-opacity)
-  /// to set layer opacity.
+  /// to set the opacity.
   ///
   /// Type: color
   ///   default: #000000
@@ -2161,6 +2273,29 @@ class FillExtrusionLayerProperties implements LayerProperties {
   ///   basic functionality with js, android, ios
   ///   data-driven styling with js, android, ios
   final dynamic fillExtrusionColor;
+
+  /// The color of roof surfaces. Matches
+  /// [`fill-extrusion-color`](https://maplibre.org/maplibre-style-spec/layers/#fill-extrusion-color)
+  /// if unspecified. Wall surfaces keep using `fill-extrusion-color`.
+  ///
+  /// Type: color
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  ///   data-driven styling on no platform yet
+  final dynamic fillExtrusionRoofColor;
+
+  /// Height of the roof in meters, from the eave line to the highest point
+  /// of the roof. When unset, a default height is derived from the roof
+  /// frame and a per-shape pitch. A value of `0` means a zero-height roof.
+  ///
+  /// Type: number
+  ///   minimum: 0
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  ///   data-driven styling on no platform yet
+  final dynamic fillExtrusionRoofHeight;
 
   /// The geometry's offset. Values are `[x, y]` where negatives indicate
   /// left and up (on the flat plane), respectively.
@@ -2188,9 +2323,10 @@ class FillExtrusionLayerProperties implements LayerProperties {
   final dynamic fillExtrusionTranslateAnchor;
 
   /// Name of image in sprite to use for drawing images on extruded fills.
-  /// For seamless patterns, image width and height must be a factor of two
-  /// (2, 4, 8, ..., 512). Note that zoom-dependent expressions will be
-  /// evaluated only at integer zoom levels.
+  /// Projected from above onto roof surfaces. For seamless patterns, image
+  /// width and height must be a factor of two (2, 4, 8, ..., 512). Note
+  /// that zoom-dependent expressions will be evaluated only at integer zoom
+  /// levels.
   ///
   /// Type: resolvedImage
   ///
@@ -2199,9 +2335,11 @@ class FillExtrusionLayerProperties implements LayerProperties {
   ///   data-driven styling with js, android, ios
   final dynamic fillExtrusionPattern;
 
-  /// The height with which to extrude this layer. Negative values extrude
-  /// below ground level, so a floor that is entirely underground can be
-  /// expressed.
+  /// The height with which to extrude this layer. When
+  /// [`fill-extrusion-roof-shape`](https://maplibre.org/maplibre-style-spec/layers/#fill-extrusion-roof-shape)
+  /// is not `flat`, this is the height of the top of the roof. Negative
+  /// values extrude below ground level, so a floor that is entirely
+  /// underground can be expressed.
   ///
   /// Type: number
   ///   default: 0
@@ -2225,7 +2363,8 @@ class FillExtrusionLayerProperties implements LayerProperties {
   final dynamic fillExtrusionBase;
 
   /// Whether to apply a vertical gradient to the sides of a fill-extrusion
-  /// layer. If true, sides will be shaded slightly darker farther down.
+  /// layer. If true, wall sides will be shaded slightly darker farther
+  /// down; roof surfaces are not affected.
   ///
   /// Type: boolean
   ///   default: true
@@ -2251,7 +2390,9 @@ class FillExtrusionLayerProperties implements LayerProperties {
 
   /// The distance from each fill extrusion corner, measured along the
   /// adjacent edges, that is replaced by a rounded corner. A value of `0`
-  /// disables rounded corners.
+  /// disables rounded corners. Applies only when
+  /// [`fill-extrusion-roof-shape`](https://maplibre.org/maplibre-style-spec/layers/#fill-extrusion-roof-shape)
+  /// is `flat`.
   ///
   /// Type: number
   ///   default: 0
@@ -2261,9 +2402,60 @@ class FillExtrusionLayerProperties implements LayerProperties {
   ///   basic functionality with js, android, ios
   final dynamic fillExtrusionRoundedCornerDistance;
 
+  /// The LOD2 roof shape used when extruding the fill. Values are a subset
+  /// of Overture Maps `roof_shape`. Unknown values fall back to `flat`.
+  ///
+  /// Type: enum
+  ///   default: flat
+  /// Options:
+  ///   "flat"
+  ///      A flat roof matching the top of a simple extrusion.
+  ///   "skillion"
+  ///      A single-pitch shed roof.
+  ///   "gabled"
+  ///      A two-sided gabled roof with vertical gable walls.
+  ///   "hipped"
+  ///      A roof that slopes down to the eaves on all sides.
+  ///   "half_hipped"
+  ///      A gabled roof with hips on the short ends.
+  ///   "pyramidal"
+  ///      A roof that rises to a single apex.
+  ///   "mansard"
+  ///      A roof with a shallow upper slope and a steep lower slope on each
+  ///      side.
+  ///   "gambrel"
+  ///      A two-sided roof with a shallow upper slope and a steep lower
+  ///      slope.
+  ///   "saltbox"
+  ///      An asymmetrical two-sided roof with one long and one short slope.
+  ///   "round"
+  ///      A vaulted roof approximated by a sequence of planes.
+  ///   "dome"
+  ///      A dome profile extruded radially over the footprint.
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  ///   data-driven styling on no platform yet
+  final dynamic fillExtrusionRoofShape;
+
+  /// Bearing of the main roof slope face in degrees clockwise from north,
+  /// matching OSM `roof:direction`. When unset, the direction is derived
+  /// from the roof frame.
+  ///
+  /// Type: number
+  ///   minimum: 0
+  ///   maximum: 360
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  ///   data-driven styling on no platform yet
+  final dynamic fillExtrusionRoofDirection;
+
   const FillExtrusionLayerProperties({
     this.fillExtrusionOpacity,
     this.fillExtrusionColor,
+    this.fillExtrusionRoofColor,
+    this.fillExtrusionRoofHeight,
     this.fillExtrusionTranslate,
     this.fillExtrusionTranslateAnchor,
     this.fillExtrusionPattern,
@@ -2272,6 +2464,8 @@ class FillExtrusionLayerProperties implements LayerProperties {
     this.fillExtrusionVerticalGradient,
     this.visibility,
     this.fillExtrusionRoundedCornerDistance,
+    this.fillExtrusionRoofShape,
+    this.fillExtrusionRoofDirection,
   });
 
   FillExtrusionLayerProperties copyWith(FillExtrusionLayerProperties changes) {
@@ -2279,6 +2473,10 @@ class FillExtrusionLayerProperties implements LayerProperties {
       fillExtrusionOpacity:
           changes.fillExtrusionOpacity ?? fillExtrusionOpacity,
       fillExtrusionColor: changes.fillExtrusionColor ?? fillExtrusionColor,
+      fillExtrusionRoofColor:
+          changes.fillExtrusionRoofColor ?? fillExtrusionRoofColor,
+      fillExtrusionRoofHeight:
+          changes.fillExtrusionRoofHeight ?? fillExtrusionRoofHeight,
       fillExtrusionTranslate:
           changes.fillExtrusionTranslate ?? fillExtrusionTranslate,
       fillExtrusionTranslateAnchor:
@@ -2294,6 +2492,10 @@ class FillExtrusionLayerProperties implements LayerProperties {
       fillExtrusionRoundedCornerDistance:
           changes.fillExtrusionRoundedCornerDistance ??
           fillExtrusionRoundedCornerDistance,
+      fillExtrusionRoofShape:
+          changes.fillExtrusionRoofShape ?? fillExtrusionRoofShape,
+      fillExtrusionRoofDirection:
+          changes.fillExtrusionRoofDirection ?? fillExtrusionRoofDirection,
     );
   }
 
@@ -2308,6 +2510,8 @@ class FillExtrusionLayerProperties implements LayerProperties {
 
     addIfPresent('fill-extrusion-opacity', fillExtrusionOpacity);
     addIfPresent('fill-extrusion-color', fillExtrusionColor);
+    addIfPresent('fill-extrusion-roof-color', fillExtrusionRoofColor);
+    addIfPresent('fill-extrusion-roof-height', fillExtrusionRoofHeight);
     addIfPresent('fill-extrusion-translate', fillExtrusionTranslate);
     addIfPresent(
       'fill-extrusion-translate-anchor',
@@ -2325,6 +2529,8 @@ class FillExtrusionLayerProperties implements LayerProperties {
       'fill-extrusion-rounded-corner-distance',
       fillExtrusionRoundedCornerDistance,
     );
+    addIfPresent('fill-extrusion-roof-shape', fillExtrusionRoofShape);
+    addIfPresent('fill-extrusion-roof-direction', fillExtrusionRoofDirection);
     return json;
   }
 
@@ -2332,6 +2538,8 @@ class FillExtrusionLayerProperties implements LayerProperties {
     return FillExtrusionLayerProperties(
       fillExtrusionOpacity: json['fill-extrusion-opacity'],
       fillExtrusionColor: json['fill-extrusion-color'],
+      fillExtrusionRoofColor: json['fill-extrusion-roof-color'],
+      fillExtrusionRoofHeight: json['fill-extrusion-roof-height'],
       fillExtrusionTranslate: json['fill-extrusion-translate'],
       fillExtrusionTranslateAnchor: json['fill-extrusion-translate-anchor'],
       fillExtrusionPattern: json['fill-extrusion-pattern'],
@@ -2341,6 +2549,8 @@ class FillExtrusionLayerProperties implements LayerProperties {
       visibility: json['visibility'],
       fillExtrusionRoundedCornerDistance:
           json['fill-extrusion-rounded-corner-distance'],
+      fillExtrusionRoofShape: json['fill-extrusion-roof-shape'],
+      fillExtrusionRoofDirection: json['fill-extrusion-roof-direction'],
     );
   }
 }
@@ -2357,6 +2567,101 @@ class RasterLayerProperties implements LayerProperties {
   /// Sdk Support:
   ///   basic functionality with js, android, ios
   final dynamic rasterOpacity;
+
+  /// Controls how the layer is composited with the content already rendered
+  /// beneath it. Unlike [`raster-opacity`](#raster-opacity), which only
+  /// fades the layer, this property determines how its colors interact with
+  /// the existing map contents.
+  ///
+  /// Type: enum
+  ///   default: normal
+  /// Options:
+  ///   "normal"
+  ///      [Normal](https://www.w3.org/TR/compositing-1/#blendingnormal)
+  ///      blending. The layer is drawn on top of existing content using
+  ///      standard alpha compositing.
+  ///   "multiply"
+  ///      [Multiply](https://www.w3.org/TR/compositing-1/#blendingmultiply)
+  ///      blending. The layer color is multiplied with the colors
+  ///      underneath, producing darker results. Useful for textures,
+  ///      hillshades, and combining raster and vector content.
+  ///   "color"
+  ///      [Color](https://www.w3.org/TR/compositing-1/#blendingcolor)
+  ///      blending. Creates a color with the hue and saturation of the
+  ///      layer and the luminosity of the content underneath, preserving
+  ///      its gray levels. Useful for tinting monochrome content such as a
+  ///      hillshade.
+  ///   "luminosity"
+  ///      [Luminosity](https://www.w3.org/TR/compositing-1/#blendingluminosity)
+  ///      blending. Creates a color with the luminosity of the layer and
+  ///      the hue and saturation of the content underneath. The inverse of
+  ///      `color`.
+  ///   "plus-lighter"
+  ///      [Plus-lighter](https://www.w3.org/TR/compositing-1/#porterduffcompositingoperators_plus)
+  ///      blending. Additive blending. The layer color is added to the
+  ///      colors underneath, producing brighter results. Useful for glow
+  ///      and heat accumulation effects.
+  ///   "screen"
+  ///      [Screen](https://www.w3.org/TR/compositing-1/#blendingscreen)
+  ///      blending. The inverse of the colors is multiplied, producing
+  ///      lighter results. Useful for glow, heatmap, and light-based
+  ///      effects.
+  ///   "overlay"
+  ///      [Overlay](https://www.w3.org/TR/compositing-1/#blendingoverlay)
+  ///      blending. Multiplies or screens colors depending on the colors
+  ///      underneath, preserving highlights and shadows while adding
+  ///      contrast.
+  ///   "difference"
+  ///      [Difference](https://www.w3.org/TR/compositing-1/#blendingdifference)
+  ///      blending. Subtracts the darker of the layer color and the color
+  ///      underneath from the lighter one. Identical colors give black.
+  ///      Useful for spotting changes between two images of the same place.
+  ///   "exclusion"
+  ///      [Exclusion](https://www.w3.org/TR/compositing-1/#blendingexclusion)
+  ///      blending. Similar to `difference`, with lower contrast in the
+  ///      mid-tones.
+  ///   "soft-light"
+  ///      [Soft-light](https://www.w3.org/TR/compositing-1/#blendingsoftlight)
+  ///      blending. Darkens or lightens the colors underneath depending on
+  ///      the layer color, like a diffused spotlight. A gentler
+  ///      `hard-light`. Useful for shading imagery with a hillshade.
+  ///   "hard-light"
+  ///      [Hard-light](https://www.w3.org/TR/compositing-1/#blendinghardlight)
+  ///      blending. Multiplies or screens colors depending on the layer
+  ///      color, like a harsh spotlight. The same as `overlay` with the
+  ///      layer and the content underneath swapped.
+  ///   "darken"
+  ///      [Darken](https://www.w3.org/TR/compositing-1/#blendingdarken)
+  ///      blending. Keeps the darker of the layer color and the color
+  ///      underneath, per channel. Useful for combining two images so that
+  ///      bright areas such as clouds drop out.
+  ///   "lighten"
+  ///      [Lighten](https://www.w3.org/TR/compositing-1/#blendinglighten)
+  ///      blending. Keeps the lighter of the layer color and the color
+  ///      underneath, per channel. Useful for combining two images so that
+  ///      dark areas such as shadows drop out.
+  ///   "color-dodge"
+  ///      [Color-dodge](https://www.w3.org/TR/compositing-1/#blendingcolordodge)
+  ///      blending. Brightens the colors underneath to reflect the layer
+  ///      color. Black in the layer leaves them unchanged.
+  ///   "color-burn"
+  ///      [Color-burn](https://www.w3.org/TR/compositing-1/#blendingcolorburn)
+  ///      blending. Darkens the colors underneath to reflect the layer
+  ///      color. White in the layer leaves them unchanged.
+  ///   "hue"
+  ///      [Hue](https://www.w3.org/TR/compositing-1/#blendinghue) blending.
+  ///      Creates a color with the hue of the layer and the saturation and
+  ///      luminosity of the content underneath. Gray content underneath
+  ///      stays gray.
+  ///   "saturation"
+  ///      [Saturation](https://www.w3.org/TR/compositing-1/#blendingsaturation)
+  ///      blending. Creates a color with the saturation of the layer and
+  ///      the hue and luminosity of the content underneath. A gray layer
+  ///      turns the content underneath gray.
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  final dynamic rasterLayerBlend;
 
   /// Rotates hues around the color wheel.
   ///
@@ -2480,6 +2785,7 @@ class RasterLayerProperties implements LayerProperties {
 
   const RasterLayerProperties({
     this.rasterOpacity,
+    this.rasterLayerBlend,
     this.rasterHueRotate,
     this.rasterBrightnessMin,
     this.rasterBrightnessMax,
@@ -2494,6 +2800,7 @@ class RasterLayerProperties implements LayerProperties {
   RasterLayerProperties copyWith(RasterLayerProperties changes) {
     return RasterLayerProperties(
       rasterOpacity: changes.rasterOpacity ?? rasterOpacity,
+      rasterLayerBlend: changes.rasterLayerBlend ?? rasterLayerBlend,
       rasterHueRotate: changes.rasterHueRotate ?? rasterHueRotate,
       rasterBrightnessMin: changes.rasterBrightnessMin ?? rasterBrightnessMin,
       rasterBrightnessMax: changes.rasterBrightnessMax ?? rasterBrightnessMax,
@@ -2516,6 +2823,7 @@ class RasterLayerProperties implements LayerProperties {
     }
 
     addIfPresent('raster-opacity', rasterOpacity);
+    addIfPresent('raster-layer-blend', rasterLayerBlend);
     addIfPresent('raster-hue-rotate', rasterHueRotate);
     addIfPresent('raster-brightness-min', rasterBrightnessMin);
     addIfPresent('raster-brightness-max', rasterBrightnessMax);
@@ -2531,6 +2839,7 @@ class RasterLayerProperties implements LayerProperties {
   factory RasterLayerProperties.fromJson(Map<String, dynamic> json) {
     return RasterLayerProperties(
       rasterOpacity: json['raster-opacity'],
+      rasterLayerBlend: json['raster-layer-blend'],
       rasterHueRotate: json['raster-hue-rotate'],
       rasterBrightnessMin: json['raster-brightness-min'],
       rasterBrightnessMax: json['raster-brightness-max'],
@@ -2557,7 +2866,7 @@ class HillshadeLayerProperties implements LayerProperties {
   /// Type: numberArray
   ///   default: 335
   ///   minimum: 0
-  ///   maximum: 359
+  ///   maximum: 360
   ///
   /// Sdk Support:
   ///   basic functionality with js, android, ios

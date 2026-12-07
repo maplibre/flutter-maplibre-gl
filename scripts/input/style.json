@@ -204,7 +204,7 @@
     },
     "glyphs": {
       "type": "string",
-      "doc": "A URL template for loading signed-distance-field glyph sets in PBF format.\n\nIf this property is set, any text in the [`text-field`](layers/#text-field) layout property is displayed in the font stack named by the [`text-font`](layers/#text-font) layout property based on glyphs located at the URL specified by this property. Otherwise, font faces will be determined by the `text-font` property based on the local environment.\n\nThe URL must include:\n\n - `{fontstack}` - When requesting glyphs, this token is replaced with a comma separated list of fonts from a font stack specified in the `text-font` property of a symbol layer. \n\n - `{range}` - When requesting glyphs, this token is replaced with a range of 256 Unicode code points. For example, to load glyphs for the Unicode Basic Latin and Basic Latin-1 Supplement blocks, the range would be 0-255. The actual ranges that are loaded are determined at runtime based on what text needs to be displayed.\n\nThe URL must be absolute, containing the [scheme, authority and path components](https://en.wikipedia.org/wiki/URL#Syntax).",
+      "doc": "A URL template for loading signed-distance-field glyph sets in [PBF format](https://github.com/maplibre/maplibre-native/blob/b1232a79ddb6ce73eb022034cd69ed6ea1989397/misc/proto/glyphs.proto).\n\nIf this property is set, any text in the [`text-field`](layers/#text-field) layout property is displayed in the font stack named by the [`text-font`](layers/#text-font) layout property based on glyphs located at the URL specified by this property. Otherwise, font faces will be determined by the `text-font` property based on the local environment.\n\nThe URL must include:\n\n - `{fontstack}` - When requesting glyphs, this token is replaced with a comma separated list of fonts from a font stack specified in the `text-font` property of a symbol layer. \n\n - `{range}` - When requesting glyphs, this token is replaced with a range of 256 Unicode code points. For example, to load glyphs for the Unicode Basic Latin and Basic Latin-1 Supplement blocks, the range would be 0-255. The actual ranges that are loaded are determined at runtime based on what text needs to be displayed.\n\nThe URL must be absolute, containing the [scheme, authority and path components](https://en.wikipedia.org/wiki/URL#Syntax).",
       "example": "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
       "sdk-support": {
         "basic functionality": {
@@ -302,7 +302,19 @@
     },
     "url": {
       "type": "string",
-      "doc": "A URL to a TileJSON resource. Supported protocols are `http:` and `https:`."
+      "doc": "A URL to a TileJSON resource. Supported protocols are `http:` and `https:`. A key in the source definition overrides the same key in the TileJSON.",
+      "sdk-support": {
+        "basic functionality": {
+          "js": "supported",
+          "android": "supported",
+          "ios": "supported"
+        },
+        "source keys override TileJSON": {
+          "js": "supported",
+          "android": "https://github.com/maplibre/maplibre-native/issues/4885",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/4885"
+        }
+      }
     },
     "tiles": {
       "type": "array",
@@ -346,18 +358,10 @@
       "default": "xyz",
       "doc": "Influences the y direction of the tile coordinates. The global-mercator (aka Spherical Mercator) profile is assumed."
     },
-    "emptyResponse": {
-      "type": "enum",
-      "values": {
-        "blank": {
-          "doc": "The tile is in the tileset and has nothing at that place."
-        },
-        "missing": {
-          "doc": "The tileset has no tile there at that zoom level, and a renderer may use a tile from another zoom level in its place."
-        }
-      },
-      "default": "blank",
-      "doc": "Experimental. What an empty tile response (HTTP 204, or no tile data from an archive such as PMTiles) means in this tileset.",
+    "sparse": {
+      "type": "boolean",
+      "default": false,
+      "doc": "Experimental. Whether the tileset is sparse. When `true`, an empty tile response (HTTP 204, or no tile data from an archive such as PMTiles) means the tileset has no tile there at that zoom level, and a renderer may use a tile from a lower zoom level in its place. When `false`, an empty tile response means the tile is in the tileset and has nothing at that place.",
       "sdk-support": {
         "basic functionality": {
           "js": "https://github.com/maplibre/maplibre-gl-js/issues/3990",
@@ -439,7 +443,19 @@
     },
     "url": {
       "type": "string",
-      "doc": "A URL to a TileJSON resource. Supported protocols are `http:` and `https:`."
+      "doc": "A URL to a TileJSON resource. Supported protocols are `http:` and `https:`. A key in the source definition overrides the same key in the TileJSON.",
+      "sdk-support": {
+        "basic functionality": {
+          "js": "supported",
+          "android": "supported",
+          "ios": "supported"
+        },
+        "source keys override TileJSON": {
+          "js": "supported",
+          "android": "https://github.com/maplibre/maplibre-native/issues/4885",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/4885"
+        }
+      }
     },
     "tiles": {
       "type": "array",
@@ -499,26 +515,6 @@
       "default": "xyz",
       "doc": "Influences the y direction of the tile coordinates. The global-mercator (aka Spherical Mercator) profile is assumed."
     },
-    "emptyResponse": {
-      "type": "enum",
-      "values": {
-        "blank": {
-          "doc": "The tile is in the tileset and has nothing at that place."
-        },
-        "missing": {
-          "doc": "The tileset has no tile there at that zoom level, and a renderer may use a tile from another zoom level in its place."
-        }
-      },
-      "default": "blank",
-      "doc": "Experimental. What an empty tile response (HTTP 204, or no tile data from an archive such as PMTiles) means in this tileset.",
-      "sdk-support": {
-        "basic functionality": {
-          "js": "https://github.com/maplibre/maplibre-gl-js/issues/3990",
-          "android": "https://github.com/maplibre/maplibre-native/issues/4767",
-          "ios": "https://github.com/maplibre/maplibre-native/issues/4767"
-        }
-      }
-    },
     "attribution": {
       "type": "string",
       "doc": "Contains an attribution to be displayed when the map is shown to a user."
@@ -553,7 +549,19 @@
     },
     "url": {
       "type": "string",
-      "doc": "A URL to a TileJSON resource. Supported protocols are `http:` and `https:`."
+      "doc": "A URL to a TileJSON resource. Supported protocols are `http:` and `https:`. A key in the source definition overrides the same key in the TileJSON.",
+      "sdk-support": {
+        "basic functionality": {
+          "js": "supported",
+          "android": "supported",
+          "ios": "supported"
+        },
+        "source keys override TileJSON": {
+          "js": "supported",
+          "android": "https://github.com/maplibre/maplibre-native/issues/4885",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/4885"
+        }
+      }
     },
     "tiles": {
       "type": "array",
@@ -599,26 +607,6 @@
       "default": 512,
       "units": "pixels",
       "doc": "The minimum visual size to display tiles for this source."
-    },
-    "emptyResponse": {
-      "type": "enum",
-      "values": {
-        "blank": {
-          "doc": "The tile is in the tileset and has nothing at that place."
-        },
-        "missing": {
-          "doc": "The tileset has no tile there at that zoom level, and a renderer may use a tile from another zoom level in its place."
-        }
-      },
-      "default": "blank",
-      "doc": "Experimental. What an empty tile response (HTTP 204, or no tile data from an archive such as PMTiles) means in this tileset.",
-      "sdk-support": {
-        "basic functionality": {
-          "js": "https://github.com/maplibre/maplibre-gl-js/issues/3990",
-          "android": "https://github.com/maplibre/maplibre-native/issues/4767",
-          "ios": "https://github.com/maplibre/maplibre-native/issues/4767"
-        }
-      }
     },
     "attribution": {
       "type": "string",
@@ -1001,7 +989,7 @@
     },
     "filter": {
       "type": "filter",
-      "doc": "A expression specifying conditions on source features. Only features that match the filter are displayed. Zoom expressions in filters are only evaluated at integer zoom levels. The [`feature-state`](expressions/#feature-state) expression is not supported in filter expressions."
+      "doc": "A expression specifying conditions on source features. Only features that match the filter are displayed. Zoom expressions in filters are only evaluated at integer zoom levels. The [`feature-state`](expressions/#feature-state) expression is not supported in filter expressions. The [`pitch`](expressions/#pitch) and [`bearing`](expressions/#bearing) expressions are supported only in the filters of `symbol` layers."
     },
     "layout": {
       "type": "layout",
@@ -1256,7 +1244,7 @@
       "default": 0,
       "minimum": 0,
       "units": "meters",
-      "doc": "The distance from each fill extrusion corner, measured along the adjacent edges, that is replaced by a rounded corner. A value of `0` disables rounded corners.",
+      "doc": "The distance from each fill extrusion corner, measured along the adjacent edges, that is replaced by a rounded corner. A value of `0` disables rounded corners. Applies only when [`fill-extrusion-roof-shape`](layers/#fill-extrusion-roof-shape) is `flat`.",
       "sdk-support": {
         "basic functionality": {
           "js": "6.2.0",
@@ -1265,6 +1253,93 @@
         }
       },
       "property-type": "constant"
+    },
+    "fill-extrusion-roof-shape": {
+      "type": "enum",
+      "values": {
+        "flat": {
+          "doc": "A flat roof matching the top of a simple extrusion."
+        },
+        "skillion": {
+          "doc": "A single-pitch shed roof."
+        },
+        "gabled": {
+          "doc": "A two-sided gabled roof with vertical gable walls."
+        },
+        "hipped": {
+          "doc": "A roof that slopes down to the eaves on all sides."
+        },
+        "half_hipped": {
+          "doc": "A gabled roof with hips on the short ends."
+        },
+        "pyramidal": {
+          "doc": "A roof that rises to a single apex."
+        },
+        "mansard": {
+          "doc": "A roof with a shallow upper slope and a steep lower slope on each side."
+        },
+        "gambrel": {
+          "doc": "A two-sided roof with a shallow upper slope and a steep lower slope."
+        },
+        "saltbox": {
+          "doc": "An asymmetrical two-sided roof with one long and one short slope."
+        },
+        "round": {
+          "doc": "A vaulted roof approximated by a sequence of planes."
+        },
+        "dome": {
+          "doc": "A dome profile extruded radially over the footprint."
+        }
+      },
+      "default": "flat",
+      "doc": "The LOD2 roof shape used when extruding the fill. Values are a subset of Overture Maps `roof_shape`. Unknown values fall back to `flat`.\n![fill-extrusion-roof-shape values](assets/fill-extrusion-roof-shape.png)",
+      "sdk-support": {
+        "basic functionality": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        },
+        "data-driven styling": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        }
+      },
+      "expression": {
+        "interpolated": false,
+        "parameters": [
+          "zoom",
+          "feature"
+        ]
+      },
+      "property-type": "data-driven"
+    },
+    "fill-extrusion-roof-direction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 360,
+      "units": "degrees",
+      "doc": "Bearing of the main roof slope face in degrees clockwise from north, matching OSM `roof:direction`. When unset, the direction is derived from the roof frame.",
+      "sdk-support": {
+        "basic functionality": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        },
+        "data-driven styling": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        }
+      },
+      "expression": {
+        "interpolated": false,
+        "parameters": [
+          "zoom",
+          "feature"
+        ]
+      },
+      "property-type": "data-driven"
     }
   },
   "layout_line": {
@@ -3348,7 +3423,9 @@
       "interpolated": false,
       "parameters": [
         "zoom",
-        "feature"
+        "feature",
+        "pitch",
+        "bearing"
       ]
     },
     "property-type": "data-driven"
@@ -3464,6 +3541,12 @@
         },
         "hcl": {
           "doc": "Use the HCL color space to interpolate color values, interpolating the Hue, Chroma, and Luminance channels individually."
+        },
+        "oklch": {
+          "doc": "Use the OKLCH color space to interpolate color values, interpolating the Lightness, Chroma, and Hue channels individually."
+        },
+        "oklab": {
+          "doc": "Use the OKLAB color space to interpolate color values, interpolating the Lightness, a, and b channels individually."
         }
       },
       "doc": "The color space in which colors interpolated. Interpolating colors in perceptual color spaces like LAB and HCL tend to produce color ramps that look more consistent and produce colors that can be differentiated more easily than those interpolated in RGB space.",
@@ -3697,7 +3780,7 @@
         }
       },
       "in": {
-        "doc": "Determines whether an item exists in an array or a substring exists in a string.\n\n - [Measure distances](https://maplibre.org/maplibre-gl-js/docs/examples/measure-distances/)",
+        "doc": "Determines whether an item exists in an array or a substring exists in a string.\n\n - [Select features with boxZoomEnd callback](https://maplibre.org/maplibre-gl-js/docs/examples/select-features-with-boxzoomend-callback/)",
         "syntax": {
           "overloads": [
             {
@@ -4101,6 +4184,84 @@
             "js": "0.49.0",
             "ios": "https://github.com/maplibre/maplibre-native/issues/2784",
             "android": "https://github.com/maplibre/maplibre-native/issues/2784"
+          }
+        }
+      },
+      "interpolate-oklch": {
+        "doc": "Produces continuous, smooth results by interpolating between pairs of input and output values (\"stops\"). Works like [`interpolate`](expressions/#interpolate), but the output type must be `color` or `array<color>`, and the interpolation is performed in the OKLCH color space as [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation) does it: hue takes the shorter way around, a gray stop takes the other stop's hue, and lightness and chroma are premultiplied by alpha. A result outside sRGB is clipped like an `oklch()` color.",
+        "syntax": {
+          "overloads": [
+            {
+              "parameters": ["interpolation_type", "input", "stop_input_1", "stop_output_1", "...", "stop_input_n", "stop_output_n"],
+              "output-type": ["color", "array<color>"]
+            }
+          ],
+          "parameters": [
+            {
+              "name": "interpolation_type",
+              "type": "interpolation",
+              "doc": "The interpolation type."
+            },
+            {
+              "name": "input",
+              "type": "number"
+            },
+            {
+              "name": "stop_input_i",
+              "type": "number literal"
+            },
+            {
+              "name": "stop_output_i",
+              "type": ["color", "array<color>"]
+            }
+          ]
+        },
+        "example": ["interpolate-oklch", ["linear"], ["zoom"], 15, "#f00", 15.05, "#00f"],
+        "group": "Ramps, scales, curves",
+        "sdk-support": {
+          "basic functionality": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9011",
+            "android": "https://github.com/maplibre/maplibre-native/issues/4970",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/4970"
+          }
+        }
+      },
+      "interpolate-oklab": {
+        "doc": "Produces continuous, smooth results by interpolating between pairs of input and output values (\"stops\"). Works like [`interpolate`](expressions/#interpolate), but the output type must be `color` or `array<color>`, and the interpolation is performed in the OKLAB color space as [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation) does it: lightness, a and b are premultiplied by alpha. A result outside sRGB is clipped like an `oklab()` color.",
+        "syntax": {
+          "overloads": [
+            {
+              "parameters": ["interpolation_type", "input", "stop_input_1", "stop_output_1", "...", "stop_input_n", "stop_output_n"],
+              "output-type": ["color", "array<color>"]
+            }
+          ],
+          "parameters": [
+            {
+              "name": "interpolation_type",
+              "type": "interpolation",
+              "doc": "The interpolation type."
+            },
+            {
+              "name": "input",
+              "type": "number"
+            },
+            {
+              "name": "stop_input_i",
+              "type": "number literal"
+            },
+            {
+              "name": "stop_output_i",
+              "type": ["color", "array<color>"]
+            }
+          ]
+        },
+        "example": ["interpolate-oklab", ["linear"], ["zoom"], 15, "#f00", 15.05, "#00f"],
+        "group": "Ramps, scales, curves",
+        "sdk-support": {
+          "basic functionality": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9051",
+            "android": "https://github.com/maplibre/maplibre-native/issues/5000",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/5000"
           }
         }
       },
@@ -4937,6 +5098,61 @@
             "js": "0.41.0",
             "android": "6.0.0",
             "ios": "4.0.0"
+          }
+        }
+      },
+      "pitch": {
+        "doc": "Returns the current pitch of the map in degrees. It can be used only in the filter of a symbol layer, where it is evaluated each time symbols are placed.",
+        "syntax": {
+          "overloads": [
+            {
+              "parameters": [],
+              "output-type": "number"
+            }
+          ]
+        },
+        "example": [
+          ">",
+          [
+            "pitch"
+          ],
+          45
+        ],
+        "group": "Camera",
+        "sdk-support": {
+          "basic functionality": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/8671",
+            "android": "https://github.com/maplibre/maplibre-native/issues/4077",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/4077"
+          }
+        }
+      },
+      "bearing": {
+        "doc": "Returns the current bearing of the map in degrees. It can be used only in the filter of a symbol layer, where it is evaluated each time symbols are placed.",
+        "syntax": {
+          "overloads": [
+            {
+              "parameters": [],
+              "output-type": "number"
+            }
+          ]
+        },
+        "example": [
+          "<",
+          [
+            "abs",
+            [
+              "bearing"
+            ]
+          ],
+          90
+        ],
+        "group": "Camera",
+        "sdk-support": {
+          "basic functionality": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/8671",
+            "android": "https://github.com/maplibre/maplibre-native/issues/4077",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/4077"
           }
         }
       },
@@ -6685,6 +6901,36 @@
         },
         "overlay": {
           "doc": "[Overlay](https://www.w3.org/TR/compositing-1/#blendingoverlay) blending. Multiplies or screens colors depending on the colors underneath, preserving highlights and shadows while adding contrast."
+        },
+        "difference": {
+          "doc": "[Difference](https://www.w3.org/TR/compositing-1/#blendingdifference) blending. Subtracts the darker of the layer color and the color underneath from the lighter one. Identical colors give black. Useful for spotting changes between two images of the same place."
+        },
+        "exclusion": {
+          "doc": "[Exclusion](https://www.w3.org/TR/compositing-1/#blendingexclusion) blending. Similar to `difference`, with lower contrast in the mid-tones."
+        },
+        "soft-light": {
+          "doc": "[Soft-light](https://www.w3.org/TR/compositing-1/#blendingsoftlight) blending. Darkens or lightens the colors underneath depending on the layer color, like a diffused spotlight. A gentler `hard-light`. Useful for shading imagery with a hillshade."
+        },
+        "hard-light": {
+          "doc": "[Hard-light](https://www.w3.org/TR/compositing-1/#blendinghardlight) blending. Multiplies or screens colors depending on the layer color, like a harsh spotlight. The same as `overlay` with the layer and the content underneath swapped."
+        },
+        "darken": {
+          "doc": "[Darken](https://www.w3.org/TR/compositing-1/#blendingdarken) blending. Keeps the darker of the layer color and the color underneath, per channel. Useful for combining two images so that bright areas such as clouds drop out."
+        },
+        "lighten": {
+          "doc": "[Lighten](https://www.w3.org/TR/compositing-1/#blendinglighten) blending. Keeps the lighter of the layer color and the color underneath, per channel. Useful for combining two images so that dark areas such as shadows drop out."
+        },
+        "color-dodge": {
+          "doc": "[Color-dodge](https://www.w3.org/TR/compositing-1/#blendingcolordodge) blending. Brightens the colors underneath to reflect the layer color. Black in the layer leaves them unchanged."
+        },
+        "color-burn": {
+          "doc": "[Color-burn](https://www.w3.org/TR/compositing-1/#blendingcolorburn) blending. Darkens the colors underneath to reflect the layer color. White in the layer leaves them unchanged."
+        },
+        "hue": {
+          "doc": "[Hue](https://www.w3.org/TR/compositing-1/#blendinghue) blending. Creates a color with the hue of the layer and the saturation and luminosity of the content underneath. Gray content underneath stays gray."
+        },
+        "saturation": {
+          "doc": "[Saturation](https://www.w3.org/TR/compositing-1/#blendingsaturation) blending. Creates a color with the saturation of the layer and the hue and luminosity of the content underneath. A gray layer turns the content underneath gray."
         }
       },
       "default": "normal",
@@ -6870,6 +7116,27 @@
         ]
       },
       "property-type": "cross-faded-data-driven"
+    },
+    "fill-rounded-corner-distance": {
+      "type": "number",
+      "default": 0,
+      "minimum": 0,
+      "units": "meters",
+      "doc": "The distance from each fill corner, measured along the adjacent edges, that is replaced by a rounded corner. A value of `0` disables rounded corners.",
+      "sdk-support": {
+        "basic functionality": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9122",
+          "android": "https://github.com/maplibre/maplibre-native/issues/4670",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/4670"
+        }
+      },
+      "expression": {
+        "interpolated": true,
+        "parameters": [
+          "zoom"
+        ]
+      },
+      "property-type": "data-constant"
     }
   },
   "paint_fill-extrusion": {
@@ -6878,7 +7145,7 @@
       "default": 1,
       "minimum": 0,
       "maximum": 1,
-      "doc": "The opacity of the entire fill extrusion layer. This is rendered on a per-layer, not per-feature, basis, and data-driven styling is not available.",
+      "doc": "The opacity of each extrusion. Where several extrusions overlap on screen, only the surface closest to the camera is drawn, so they don't show through each other.\n\n![fill-extrusion-opacity](assets/fill-extrusion-opacity.svg)",
       "transition": true,
       "sdk-support": {
         "basic functionality": {
@@ -6890,20 +7157,27 @@
           "js": "5.6.0",
           "android": "13.7.1",
           "ios": "7.0.0"
+        },
+        "data-driven styling": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/4492",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5047",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5047"
         }
       },
       "expression": {
         "interpolated": true,
         "parameters": [
-          "zoom"
+          "zoom",
+          "feature",
+          "feature-state"
         ]
       },
-      "property-type": "data-constant"
+      "property-type": "data-driven"
     },
     "fill-extrusion-color": {
       "type": "color",
       "default": "#000000",
-      "doc": "The base color of the extruded fill. The extrusion's surfaces will be shaded differently based on this color in combination with the root `light` settings. If this color is specified as `rgba` with an alpha component, the alpha component will be ignored; use [`fill-extrusion-opacity`](layers/#fill-extrusion-opacity) to set layer opacity.",
+      "doc": "The base color of the extruded fill. The extrusion's surfaces will be shaded differently based on this color in combination with the root `light` settings. If this color is specified as `rgba` with an alpha component, the alpha component will be ignored; use [`fill-extrusion-opacity`](layers/#fill-extrusion-opacity) to set the opacity.",
       "transition": true,
       "requires": [
         {
@@ -6939,6 +7213,65 @@
           "feature",
           "feature-state",
           "elevation"
+        ]
+      },
+      "property-type": "data-driven"
+    },
+    "fill-extrusion-roof-color": {
+      "type": "color",
+      "doc": "The color of roof surfaces. Matches [`fill-extrusion-color`](layers/#fill-extrusion-color) if unspecified. Wall surfaces keep using `fill-extrusion-color`.",
+      "transition": true,
+      "requires": [
+        {
+          "!": "fill-extrusion-pattern"
+        }
+      ],
+      "sdk-support": {
+        "basic functionality": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        },
+        "data-driven styling": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        }
+      },
+      "expression": {
+        "interpolated": true,
+        "parameters": [
+          "zoom",
+          "feature",
+          "feature-state"
+        ]
+      },
+      "property-type": "data-driven"
+    },
+    "fill-extrusion-roof-height": {
+      "type": "number",
+      "minimum": 0,
+      "units": "meters",
+      "doc": "Height of the roof in meters, from the eave line to the highest point of the roof. When unset, a default height is derived from the roof frame and a per-shape pitch. A value of `0` means a zero-height roof.",
+      "transition": true,
+      "sdk-support": {
+        "basic functionality": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        },
+        "data-driven styling": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/9203",
+          "android": "https://github.com/maplibre/maplibre-native/issues/5195",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/5195"
+        }
+      },
+      "expression": {
+        "interpolated": true,
+        "parameters": [
+          "zoom",
+          "feature",
+          "feature-state"
         ]
       },
       "property-type": "data-driven"
@@ -7012,7 +7345,7 @@
     "fill-extrusion-pattern": {
       "type": "resolvedImage",
       "transition": true,
-      "doc": "Name of image in sprite to use for drawing images on extruded fills. For seamless patterns, image width and height must be a factor of two (2, 4, 8, ..., 512). Note that zoom-dependent expressions will be evaluated only at integer zoom levels.",
+      "doc": "Name of image in sprite to use for drawing images on extruded fills. Projected from above onto roof surfaces. For seamless patterns, image width and height must be a factor of two (2, 4, 8, ..., 512). Note that zoom-dependent expressions will be evaluated only at integer zoom levels.",
       "sdk-support": {
         "basic functionality": {
           "js": "0.27.0",
@@ -7043,7 +7376,7 @@
       "type": "number",
       "default": 0,
       "units": "meters",
-      "doc": "The height with which to extrude this layer. Negative values extrude below ground level, so a floor that is entirely underground can be expressed.",
+      "doc": "The height with which to extrude this layer. When [`fill-extrusion-roof-shape`](layers/#fill-extrusion-roof-shape) is not `flat`, this is the height of the top of the roof. Negative values extrude below ground level, so a floor that is entirely underground can be expressed.",
       "transition": true,
       "sdk-support": {
         "basic functionality": {
@@ -7121,7 +7454,7 @@
     "fill-extrusion-vertical-gradient": {
       "type": "boolean",
       "default": true,
-      "doc": "Whether to apply a vertical gradient to the sides of a fill-extrusion layer. If true, sides will be shaded slightly darker farther down.",
+      "doc": "Whether to apply a vertical gradient to the sides of a fill-extrusion layer. If true, wall sides will be shaded slightly darker farther down; roof surfaces are not affected.",
       "transition": false,
       "sdk-support": {
         "basic functionality": {
@@ -7230,6 +7563,36 @@
         },
         "overlay": {
           "doc": "[Overlay](https://www.w3.org/TR/compositing-1/#blendingoverlay) blending. Multiplies or screens colors depending on the colors underneath, preserving highlights and shadows while adding contrast."
+        },
+        "difference": {
+          "doc": "[Difference](https://www.w3.org/TR/compositing-1/#blendingdifference) blending. Subtracts the darker of the layer color and the color underneath from the lighter one. Identical colors give black. Useful for spotting changes between two images of the same place."
+        },
+        "exclusion": {
+          "doc": "[Exclusion](https://www.w3.org/TR/compositing-1/#blendingexclusion) blending. Similar to `difference`, with lower contrast in the mid-tones."
+        },
+        "soft-light": {
+          "doc": "[Soft-light](https://www.w3.org/TR/compositing-1/#blendingsoftlight) blending. Darkens or lightens the colors underneath depending on the layer color, like a diffused spotlight. A gentler `hard-light`. Useful for shading imagery with a hillshade."
+        },
+        "hard-light": {
+          "doc": "[Hard-light](https://www.w3.org/TR/compositing-1/#blendinghardlight) blending. Multiplies or screens colors depending on the layer color, like a harsh spotlight. The same as `overlay` with the layer and the content underneath swapped."
+        },
+        "darken": {
+          "doc": "[Darken](https://www.w3.org/TR/compositing-1/#blendingdarken) blending. Keeps the darker of the layer color and the color underneath, per channel. Useful for combining two images so that bright areas such as clouds drop out."
+        },
+        "lighten": {
+          "doc": "[Lighten](https://www.w3.org/TR/compositing-1/#blendinglighten) blending. Keeps the lighter of the layer color and the color underneath, per channel. Useful for combining two images so that dark areas such as shadows drop out."
+        },
+        "color-dodge": {
+          "doc": "[Color-dodge](https://www.w3.org/TR/compositing-1/#blendingcolordodge) blending. Brightens the colors underneath to reflect the layer color. Black in the layer leaves them unchanged."
+        },
+        "color-burn": {
+          "doc": "[Color-burn](https://www.w3.org/TR/compositing-1/#blendingcolorburn) blending. Darkens the colors underneath to reflect the layer color. White in the layer leaves them unchanged."
+        },
+        "hue": {
+          "doc": "[Hue](https://www.w3.org/TR/compositing-1/#blendinghue) blending. Creates a color with the hue of the layer and the saturation and luminosity of the content underneath. Gray content underneath stays gray."
+        },
+        "saturation": {
+          "doc": "[Saturation](https://www.w3.org/TR/compositing-1/#blendingsaturation) blending. Creates a color with the saturation of the layer and the hue and luminosity of the content underneath. A gray layer turns the content underneath gray."
         }
       },
       "default": "normal",
@@ -8655,6 +9018,73 @@
       },
       "property-type": "data-constant"
     },
+    "raster-layer-blend": {
+      "type": "enum",
+      "values": {
+        "normal": {
+          "doc": "[Normal](https://www.w3.org/TR/compositing-1/#blendingnormal) blending. The layer is drawn on top of existing content using standard alpha compositing."
+        },
+        "multiply": {
+          "doc": "[Multiply](https://www.w3.org/TR/compositing-1/#blendingmultiply) blending. The layer color is multiplied with the colors underneath, producing darker results. Useful for textures, hillshades, and combining raster and vector content."
+        },
+        "color": {
+          "doc": "[Color](https://www.w3.org/TR/compositing-1/#blendingcolor) blending. Creates a color with the hue and saturation of the layer and the luminosity of the content underneath, preserving its gray levels. Useful for tinting monochrome content such as a hillshade."
+        },
+        "luminosity": {
+          "doc": "[Luminosity](https://www.w3.org/TR/compositing-1/#blendingluminosity) blending. Creates a color with the luminosity of the layer and the hue and saturation of the content underneath. The inverse of `color`."
+        },
+        "plus-lighter": {
+          "doc": "[Plus-lighter](https://www.w3.org/TR/compositing-1/#porterduffcompositingoperators_plus) blending. Additive blending. The layer color is added to the colors underneath, producing brighter results. Useful for glow and heat accumulation effects."
+        },
+        "screen": {
+          "doc": "[Screen](https://www.w3.org/TR/compositing-1/#blendingscreen) blending. The inverse of the colors is multiplied, producing lighter results. Useful for glow, heatmap, and light-based effects."
+        },
+        "overlay": {
+          "doc": "[Overlay](https://www.w3.org/TR/compositing-1/#blendingoverlay) blending. Multiplies or screens colors depending on the colors underneath, preserving highlights and shadows while adding contrast."
+        },
+        "difference": {
+          "doc": "[Difference](https://www.w3.org/TR/compositing-1/#blendingdifference) blending. Subtracts the darker of the layer color and the color underneath from the lighter one. Identical colors give black. Useful for spotting changes between two images of the same place."
+        },
+        "exclusion": {
+          "doc": "[Exclusion](https://www.w3.org/TR/compositing-1/#blendingexclusion) blending. Similar to `difference`, with lower contrast in the mid-tones."
+        },
+        "soft-light": {
+          "doc": "[Soft-light](https://www.w3.org/TR/compositing-1/#blendingsoftlight) blending. Darkens or lightens the colors underneath depending on the layer color, like a diffused spotlight. A gentler `hard-light`. Useful for shading imagery with a hillshade."
+        },
+        "hard-light": {
+          "doc": "[Hard-light](https://www.w3.org/TR/compositing-1/#blendinghardlight) blending. Multiplies or screens colors depending on the layer color, like a harsh spotlight. The same as `overlay` with the layer and the content underneath swapped."
+        },
+        "darken": {
+          "doc": "[Darken](https://www.w3.org/TR/compositing-1/#blendingdarken) blending. Keeps the darker of the layer color and the color underneath, per channel. Useful for combining two images so that bright areas such as clouds drop out."
+        },
+        "lighten": {
+          "doc": "[Lighten](https://www.w3.org/TR/compositing-1/#blendinglighten) blending. Keeps the lighter of the layer color and the color underneath, per channel. Useful for combining two images so that dark areas such as shadows drop out."
+        },
+        "color-dodge": {
+          "doc": "[Color-dodge](https://www.w3.org/TR/compositing-1/#blendingcolordodge) blending. Brightens the colors underneath to reflect the layer color. Black in the layer leaves them unchanged."
+        },
+        "color-burn": {
+          "doc": "[Color-burn](https://www.w3.org/TR/compositing-1/#blendingcolorburn) blending. Darkens the colors underneath to reflect the layer color. White in the layer leaves them unchanged."
+        },
+        "hue": {
+          "doc": "[Hue](https://www.w3.org/TR/compositing-1/#blendinghue) blending. Creates a color with the hue of the layer and the saturation and luminosity of the content underneath. Gray content underneath stays gray."
+        },
+        "saturation": {
+          "doc": "[Saturation](https://www.w3.org/TR/compositing-1/#blendingsaturation) blending. Creates a color with the saturation of the layer and the hue and luminosity of the content underneath. A gray layer turns the content underneath gray."
+        }
+      },
+      "default": "normal",
+      "doc": "Controls how the layer is composited with the content already rendered beneath it. Unlike [`raster-opacity`](#raster-opacity), which only fades the layer, this property determines how its colors interact with the existing map contents.",
+      "sdk-support": {
+        "basic functionality": {
+          "js": "https://github.com/maplibre/maplibre-gl-js/issues/48",
+          "android": "https://github.com/maplibre/maplibre-native/issues/2963",
+          "ios": "https://github.com/maplibre/maplibre-native/issues/2963"
+        }
+      },
+      "property-type": "constant",
+      "transition": false
+    },
     "raster-hue-rotate": {
       "type": "number",
       "default": 0,
@@ -8887,7 +9317,7 @@
       "type": "numberArray",
       "default": 335,
       "minimum": 0,
-      "maximum": 359,
+      "maximum": 360,
       "doc": "The direction of the light source(s) used to generate the hillshading with 0 as the top of the viewport if [`hillshade-illumination-anchor`](layers/#hillshade-illumination-anchor) is set to `viewport` and due north if `hillshade-illumination-anchor` is set to `map`. Only when [`hillshade-method`](layers/#hillshade-method) is set to `multidirectional` can you specify multiple light sources.",
       "transition": false,
       "sdk-support": {
@@ -9427,6 +9857,16 @@
             "js": "0.49.0",
             "ios": "https://github.com/maplibre/maplibre-native/issues/2784",
             "android": "https://github.com/maplibre/maplibre-native/issues/2784"
+          },
+          "interpolate-oklch": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9011",
+            "android": "https://github.com/maplibre/maplibre-native/issues/4970",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/4970"
+          },
+          "interpolate-oklab": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9051",
+            "android": "https://github.com/maplibre/maplibre-native/issues/5000",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/5000"
           }
         }
       },
@@ -9468,6 +9908,16 @@
             "js": "0.49.0",
             "ios": "https://github.com/maplibre/maplibre-native/issues/2784",
             "android": "https://github.com/maplibre/maplibre-native/issues/2784"
+          },
+          "interpolate-oklch": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9011",
+            "android": "https://github.com/maplibre/maplibre-native/issues/4970",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/4970"
+          },
+          "interpolate-oklab": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9051",
+            "android": "https://github.com/maplibre/maplibre-native/issues/5000",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/5000"
           }
         }
       },
@@ -9530,6 +9980,16 @@
             "js": "0.49.0",
             "ios": "https://github.com/maplibre/maplibre-native/issues/2784",
             "android": "https://github.com/maplibre/maplibre-native/issues/2784"
+          },
+          "interpolate-oklch": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9011",
+            "android": "https://github.com/maplibre/maplibre-native/issues/4970",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/4970"
+          },
+          "interpolate-oklab": {
+            "js": "https://github.com/maplibre/maplibre-gl-js/issues/9051",
+            "android": "https://github.com/maplibre/maplibre-native/issues/5000",
+            "ios": "https://github.com/maplibre/maplibre-native/issues/5000"
           }
         }
       }
