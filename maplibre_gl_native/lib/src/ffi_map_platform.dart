@@ -439,8 +439,24 @@ class FfiMapPlatform extends MapLibrePlatform
 
   // Camera -------------------------------------------------------------------
 
+  /// Runs [read] with a projection of the map's current view, which a camera
+  /// call shows as soon as it completes, before a frame draws it, as the
+  /// SDKs answer.
+  T _withCurrentProjection<T>(T Function(mln.MapProjectionHandle) read) {
+    final renderer = _renderer;
+    if (renderer == null) {
+      throw StateError('maplibre_gl_native: the map is not created yet.');
+    }
+    final projection = renderer.map.projectionCreate();
+    try {
+      return read(projection);
+    } finally {
+      projection.release();
+    }
+  }
+
   /// The projection of the frame on screen, or of the map's latest view
-  /// before the first frame.
+  /// before the first frame: what a tap or the puck lands on.
   mln.MapProjectionHandle _projectionOf() {
     final renderer = _renderer;
     if (renderer == null) {
@@ -454,16 +470,21 @@ class FfiMapPlatform extends MapLibrePlatform
   Future<mln.CameraOptions> _target(
     MapRenderer renderer,
     CameraUpdate update,
-  ) async {
-    final current = (await renderer.map.getCamera()).camera;
+  ) {
     final extent = renderer.extent;
+    // Read once, and only by the updates relative to the camera.
+    Future<mln.Camera>? current;
+    Future<mln.Camera> camera() =>
+        current ??= renderer.map.getCamera().then((query) => query.camera);
     return CameraCodec.target(
       update,
-      current: current,
+      current: camera,
       viewCenter: mln.ScreenPoint(x: extent.width / 2, y: extent.height / 2),
-      fitBounds: (bounds, padding) =>
-          _fitBounds(renderer, current, bounds, padding),
-      latLngAt: _projectionOf().latLngForPixel,
+      fitBounds: (bounds, padding) async =>
+          _fitBounds(renderer, await camera(), bounds, padding),
+      latLngAt: (point) => _withCurrentProjection(
+        (projection) => projection.latLngForPixel(point),
+      ),
     );
   }
 
@@ -646,17 +667,17 @@ class FfiMapPlatform extends MapLibrePlatform
 
   @override
   Future<LatLngBounds> getVisibleRegion() async {
-    await _ready.future;
-    final projection = _projectionOf();
-    final view = _shownView;
-    final width = view?.extent.width.toDouble() ?? 0;
-    final height = view?.extent.height.toDouble() ?? 0;
-    final corners = projection.latLngsForPixels([
-      const mln.ScreenPoint(),
-      mln.ScreenPoint(x: width),
-      mln.ScreenPoint(y: height),
-      mln.ScreenPoint(x: width, y: height),
-    ]);
+    final renderer = await _ready.future;
+    final width = renderer.extent.width.toDouble();
+    final height = renderer.extent.height.toDouble();
+    final corners = _withCurrentProjection(
+      (projection) => projection.latLngsForPixels([
+        const mln.ScreenPoint(),
+        mln.ScreenPoint(x: width),
+        mln.ScreenPoint(y: height),
+        mln.ScreenPoint(x: width, y: height),
+      ]),
+    );
     double min(Iterable<double> v) => v.reduce((a, b) => a < b ? a : b);
     double max(Iterable<double> v) => v.reduce((a, b) => a > b ? a : b);
     final lats = corners.map((c) => c.latitude);
@@ -728,8 +749,10 @@ class FfiMapPlatform extends MapLibrePlatform
         message: CameraCodec.nonFiniteCoordinates,
       );
     }
-    final points = _projectionOf().pixelsForLatLngs(
-      [for (final l in list) CameraCodec.latLng(l)],
+    final points = _withCurrentProjection(
+      (projection) => projection.pixelsForLatLngs(
+        [for (final l in list) CameraCodec.latLng(l)],
+      ),
     );
     return [for (final p in points) Point<num>(p.x, p.y)];
   }
@@ -746,14 +769,18 @@ class FfiMapPlatform extends MapLibrePlatform
       );
     }
     return CameraCodec.fromLatLng(
-      _projectionOf().latLngForPixel(mln.ScreenPoint(x: x, y: y)),
+      _withCurrentProjection(
+        (projection) => projection.latLngForPixel(mln.ScreenPoint(x: x, y: y)),
+      ),
     );
   }
 
   @override
   Future<double> getMetersPerPixelAtLatitude(double latitude) async {
     await _ready.future;
-    return _projectionOf().metersPerPixelAtLatitude(latitude);
+    return _withCurrentProjection(
+      (projection) => projection.metersPerPixelAtLatitude(latitude),
+    );
   }
 
   // User location ------------------------------------------------------------

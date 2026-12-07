@@ -19,7 +19,7 @@ void main() {
 
   Future<mln.CameraOptions> target(CameraUpdate update) => CameraCodec.target(
     update,
-    current: current,
+    current: () async => current,
     viewCenter: center,
     fitBounds: (bounds, padding) async {
       fittedBounds = bounds;
