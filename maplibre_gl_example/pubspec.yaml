@@ -33,7 +33,7 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
-  very_good_analysis: ^10.2.0
+  very_good_analysis: ^11.1.0
   web: ^1.1.1
 
 flutter_launcher_icons:
