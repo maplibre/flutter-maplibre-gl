@@ -191,6 +191,7 @@ internal object PigeonConvert {
         options.symbolPlacementTransitionsEnabled?.let {
             sink.setSymbolPlacementTransitionsEnabled(it)
         }
+        options.tileZoomShift?.let { sink.setTileZoomShift(it) }
     }
 
     /**

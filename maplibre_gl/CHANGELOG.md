@@ -1,3 +1,8 @@
+## Unreleased
+
+### Added
+* [`MapLibreMap.tileZoomShift`](https://maplibre.org/flutter-maplibre-gl/advanced/performance/#tile-zoom-shift) loads the tiles of a higher or lower zoom than the map's own. With a positive shift, features that the tiles hold only from a higher zoom, such as paths, show earlier. Android and iOS only: web ignores it.
+
 ## [0.28.1](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.0...v0.28.1)
 
 ### Fixed
