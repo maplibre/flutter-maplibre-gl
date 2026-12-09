@@ -590,7 +590,8 @@ final class MapLibreMapController
     // Re-apply the pan inertia for the same reason: it lives on UiSettings.
     applyPanInertia();
 
-    // Apply the tile zoom shift, which a recreated MapView starts without.
+    // Apply the tile zoom shift: the one the map was created with, and again
+    // to a recreated MapView, which starts without it.
     mapLibreMap.setTileLodZoomShift(tileZoomShift);
 
     // Apply camera target bounds if set during initialization

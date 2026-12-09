@@ -4,11 +4,11 @@
 // which a unit test with a mocked channel never reaches. Which tiles a map
 // loads cannot be read from a test, but a filter with `["zoom"]` sees the zoom
 // of the tile it runs in. So these tests keep the map at zoom 4 and draw one
-// circle only in tiles of zoom 6 and higher: it shows only while the map
-// loads tiles two zoom levels above its own. A second circle without a filter
-// tells when the tiles have loaded. A third circle, in a layer with a minzoom
-// of 6, never shows: the zoom range of a layer follows the camera, whatever
-// the tiles. Web ignores the option, so there the filtered circle stays hidden.
+// circle for each tile zoom a shift can lead to, each only in the tiles of
+// its zoom: the circle that shows names the zoom of the loaded tiles. One
+// more circle, in a layer with a minzoom of 6, never shows: the zoom range of
+// a layer follows the camera, whatever the tiles. Web ignores the option, so
+// there the map always loads the tiles of zoom 4.
 import 'dart:math' show Point;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -20,11 +20,15 @@ import 'package:material_ui/material_ui.dart';
 import 'support/map_harness.dart';
 
 const _sourceId = 'shift-points';
-const _anyTileLayerId = 'shift-any-tile';
-const _zoom6TileLayerId = 'shift-zoom-6-tile';
 const _minzoom6LayerId = 'shift-minzoom-6';
 const _point = LatLng(0, 1);
-const _camera = CameraPosition(target: _point, zoom: 4);
+const _cameraZoom = 4;
+final _camera = CameraPosition(target: _point, zoom: _cameraZoom.toDouble());
+
+/// The tile zooms that the shifts of these tests lead to, from zoom 4.
+const _tileZooms = [2, 4, 5, 6];
+
+String _tileZoomLayerId(int zoom) => 'shift-tile-zoom-$zoom';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +40,7 @@ void main() {
       final controller = await pumpMap(tester, initialCameraPosition: _camera);
       await _addCircles(tester, controller);
 
-      await _waitForZoom6Tiles(tester, controller, loaded: false);
+      await _waitForTileZoom(tester, controller, _cameraZoom);
       expect(tester.takeException(), isNull);
     });
 
@@ -50,7 +54,7 @@ void main() {
       );
       await _addCircles(tester, controller);
 
-      await _waitForZoom6Tiles(tester, controller, loaded: !kIsWeb);
+      await _waitForTileZoom(tester, controller, _shiftedZoom(2));
       expect(tester.takeException(), isNull);
     });
 
@@ -66,24 +70,23 @@ void main() {
         },
       );
       await _addCircles(tester, controller);
-      await _waitForZoom6Tiles(tester, controller, loaded: false);
+      await _waitForTileZoom(tester, controller, _cameraZoom);
 
-      for (final shift in [2.0, 0.0, 1.0, 2.0]) {
+      for (final shift in [2, 0, 1, -2]) {
         await _update(
           tester,
           controller,
-          _map(created, styleLoaded, shift: shift),
+          _map(created, styleLoaded, shift: shift.toDouble()),
           'tileZoomShift: $shift',
         );
-        await _waitForZoom6Tiles(
-          tester,
-          controller,
-          loaded: shift == 2 && !kIsWeb,
-        );
+        await _waitForTileZoom(tester, controller, _shiftedZoom(shift));
       }
     });
   });
 }
+
+/// The zoom of the tiles that a map at zoom 4 loads with [shift].
+int _shiftedZoom(int shift) => kIsWeb ? _cameraZoom : _cameraZoom + shift;
 
 MapLibreMap _map(
   MapCreatedCallback onMapCreated,
@@ -97,8 +100,8 @@ MapLibreMap _map(
   onStyleLoadedCallback: onStyleLoaded,
 );
 
-/// Adds a GeoJSON source with one point and three circle layers that draw it:
-/// one in every tile, one only in tiles of zoom 6 and higher, and one only
+/// Adds a GeoJSON source with one point and the circle layers that draw it:
+/// one for each of [_tileZooms], only in the tiles of that zoom, and one only
 /// while the camera is at zoom 6 or higher.
 Future<void> _addCircles(
   WidgetTester tester,
@@ -109,29 +112,22 @@ Future<void> _addCircles(
     controller.addGeoJsonSource(_sourceId, pointCollection(count: 1)),
     'addGeoJsonSource',
   );
-  await pumpUntil(
-    tester,
-    controller.addCircleLayer(
-      _sourceId,
-      _anyTileLayerId,
-      const CircleLayerProperties(circleRadius: 10),
-    ),
-    'addCircleLayer for every tile',
-  );
-  await pumpUntil(
-    tester,
-    controller.addCircleLayer(
-      _sourceId,
-      _zoom6TileLayerId,
-      const CircleLayerProperties(circleRadius: 10),
-      filter: [
-        '>=',
-        ['zoom'],
-        6,
-      ],
-    ),
-    'addCircleLayer for tiles of zoom 6 and higher',
-  );
+  for (final zoom in _tileZooms) {
+    await pumpUntil(
+      tester,
+      controller.addCircleLayer(
+        _sourceId,
+        _tileZoomLayerId(zoom),
+        const CircleLayerProperties(circleRadius: 10),
+        filter: [
+          '==',
+          ['zoom'],
+          zoom,
+        ],
+      ),
+      'addCircleLayer for the tiles of zoom $zoom',
+    );
+  }
   await pumpUntil(
     tester,
     controller.addCircleLayer(
@@ -144,42 +140,42 @@ Future<void> _addCircles(
   );
 }
 
-/// Waits until the circle of every tile is drawn and the circle of the tiles
-/// of zoom 6 and higher is drawn too, or is not, as [loaded] says. The circle
-/// of the layer with a minzoom of 6 must stay hidden.
-Future<void> _waitForZoom6Tiles(
+/// Waits until the map draws the circle of the tiles of zoom [expected] and
+/// none of the other tile zooms. The circle of the layer with a minzoom of 6
+/// must stay hidden.
+Future<void> _waitForTileZoom(
   WidgetTester tester,
-  MapLibreMapController controller, {
-  required bool loaded,
-}) async {
+  MapLibreMapController controller,
+  int expected,
+) async {
   final screen = await pumpUntil(
     tester,
     controller.toScreenLocation(_point),
     'toScreenLocation',
   );
   final point = Point<double>(screen.x.toDouble(), screen.y.toDouble());
-  final circles = await pumpUntilValue(
+  Future<bool> drawn(String layerId) async {
+    final features = await controller.queryRenderedFeatures(point, [
+      layerId,
+    ], null);
+    return features.isNotEmpty;
+  }
+
+  await pumpUntilValue(
     tester,
-    () async {
-      final inAnyTile = await controller.queryRenderedFeatures(point, [
-        _anyTileLayerId,
-      ], null);
-      final inZoom6Tile = await controller.queryRenderedFeatures(point, [
-        _zoom6TileLayerId,
-      ], null);
-      final inMinzoom6Layer = await controller.queryRenderedFeatures(point, [
-        _minzoom6LayerId,
-      ], null);
-      return (
-        drawn: inAnyTile.isNotEmpty,
-        zoom6: inZoom6Tile.isNotEmpty,
-        minzoom6: inMinzoom6Layer.isNotEmpty,
-      );
-    },
-    (circles) => circles.drawn && circles.zoom6 == loaded,
-    'tiles of zoom 6 ${loaded ? 'loaded' : 'not loaded'}',
+    () async => [
+      for (final zoom in _tileZooms)
+        if (await drawn(_tileZoomLayerId(zoom))) zoom,
+    ],
+    (drawnZooms) => drawnZooms.length == 1 && drawnZooms.single == expected,
+    'tiles of zoom $expected loaded',
   );
-  expect(circles.minzoom6, isFalse, reason: 'the camera is at zoom 4');
+  final minzoom6Drawn = await pumpUntil(
+    tester,
+    drawn(_minzoom6LayerId),
+    'queryRenderedFeatures',
+  );
+  expect(minzoom6Drawn, isFalse, reason: 'the camera is at zoom 4');
 }
 
 /// Rebuilds the map with [map], in the same tree [pumpMap] built, and waits
