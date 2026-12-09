@@ -167,6 +167,8 @@ which applies to every map and has no URL filter.
   There is no limit until you set one.
 - `setOfflineMaxConcurrentRequests` checks its arguments and has no effect: the
   C library keeps its own request limits.
+- `setOffline` works on Android and desktop. On iOS it throws
+  `UnsupportedError`, as with the SDK.
 
 ### Sky, terrain and projection
 

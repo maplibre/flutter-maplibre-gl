@@ -52,8 +52,8 @@ enum HoverEventType { enter, move, leave }
 /// downloaded offline regions. With `false`, it follows the device's network
 /// state again. The setting applies to every map in the app.
 ///
-/// Android only. Throws an [UnsupportedError] on iOS, where the MapLibre iOS
-/// SDK has no offline switch, and on web.
+/// Android and desktop only. Throws an [UnsupportedError] on iOS, where the
+/// MapLibre iOS SDK has no offline switch, and on web.
 Future<void> setOffline(bool offline) => _global.setOffline(offline);
 
 /// Sets HTTP headers that are injected into every network request MapLibre
