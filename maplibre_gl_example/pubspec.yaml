@@ -35,6 +35,10 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+  # The integration tests call the global platform past the argument checks
+  # of the public functions.
+  maplibre_gl_platform_interface:
+    path: ../maplibre_gl_platform_interface
   very_good_analysis: ^10.2.0
   web: ^1.1.1
 

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_gl_native/src/global/ffi_global_platform.dart';
@@ -401,6 +402,20 @@ void main() {
       expect(native.offline, isTrue);
       await platform.setOffline(false);
       expect(native.offline, isFalse);
+    });
+
+    test('setOffline switches the network on desktop', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await platform.setOffline(true);
+      expect(native.offline, isTrue);
+    });
+
+    test('setOffline is unsupported on iOS, as with the SDK', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await expectLater(platform.setOffline(true), throwsUnsupportedError);
+      expect(native.offline, isNot(isTrue));
     });
 
     test('getOfflineDatabasePath is the shared database', () async {

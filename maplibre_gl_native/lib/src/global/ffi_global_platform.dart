@@ -121,16 +121,16 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
   /// Unlike Android, `false` does not hand the state back to the system's
   /// connectivity: the library has no such state and goes online. A request
   /// made without a network fails as it would on Android.
+  ///
+  /// Rejected on iOS, as with the SDK engine: the MapLibre iOS SDK has no
+  /// offline switch, so an app sees the same answer whatever the engine.
   @override
   Future<void> setOffline(bool offline) {
-    // As the SDK backend: the MapLibre iOS SDK has no offline switch, so
-    // maplibre_gl supports it on Android only, whatever the engine.
-    if (defaultTargetPlatform != TargetPlatform.android) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
       return Future.error(
         UnsupportedError(
-          'setOffline is not available on ${defaultTargetPlatform.name} '
-          'because the MapLibre SDK there has no offline switch. It is '
-          'supported on Android only.',
+          'setOffline is not available on iOS because the MapLibre SDK there '
+          'has no offline switch. It is supported on Android and desktop.',
         ),
       );
     }

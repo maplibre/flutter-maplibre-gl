@@ -43,6 +43,8 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 // ignore: implementation_imports
 import 'package:maplibre_gl/src/native/messages.g.dart'
     show MapLibreGlobalHostApi;
+import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart'
+    show MapLibreGlobalPlatform;
 import 'package:path_provider/path_provider.dart';
 
 import 'support/map_harness.dart';
@@ -232,10 +234,11 @@ void main() {
     ) async {
       if (kIsWeb) return;
 
-      // setMaximumAmbientCacheSize throws an ArgumentError before native.
+      // setMaximumAmbientCacheSize throws an ArgumentError before the
+      // platform, which checks the size again.
       final error = await expectPlatformError(
         tester,
-        MapLibreGlobalHostApi().setMaximumAmbientCacheSize(-1),
+        MapLibreGlobalPlatform.instance.setMaximumAmbientCacheSize(-1),
         'setMaximumAmbientCacheSize(-1) in native',
         code: 'INVALID_ARGUMENT',
       );
@@ -339,12 +342,13 @@ void main() {
         'INVALID_ARGUMENT', (tester) async {
       if (kIsWeb) return;
 
-      // setOfflineMaxConcurrentRequests asserts both before native. iOS has
-      // no total limit, and still rejects one Android would reject.
-      final api = MapLibreGlobalHostApi();
+      // setOfflineMaxConcurrentRequests asserts both before the platform,
+      // which checks them again. iOS has no total limit, and still rejects
+      // one Android would reject.
+      final global = MapLibreGlobalPlatform.instance;
       final total = await expectPlatformError(
         tester,
-        api.setOfflineMaxConcurrentRequests(0, null),
+        global.setOfflineMaxConcurrentRequests(maxRequests: 0),
         'setOfflineMaxConcurrentRequests(maxRequests: 0) in native',
         code: 'INVALID_ARGUMENT',
       );
@@ -352,7 +356,7 @@ void main() {
 
       final perHost = await expectPlatformError(
         tester,
-        api.setOfflineMaxConcurrentRequests(null, 0),
+        global.setOfflineMaxConcurrentRequests(maxRequestsPerHost: 0),
         'setOfflineMaxConcurrentRequests(maxRequestsPerHost: 0) in native',
         code: 'INVALID_ARGUMENT',
       );
