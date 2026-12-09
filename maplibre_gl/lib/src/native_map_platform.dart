@@ -266,6 +266,7 @@ class _MapLibreNativePlatform extends MapLibrePlatform
       symbolPlacementTransitionsEnabled: flag(
         'symbolPlacementTransitionsEnabled',
       ),
+      tileZoomShift: (options['tileZoomShift'] as num?)?.toDouble(),
     );
   }
 

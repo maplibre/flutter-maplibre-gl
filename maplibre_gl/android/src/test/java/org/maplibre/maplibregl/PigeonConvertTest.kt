@@ -226,6 +226,7 @@ class PigeonConvertTest {
             translucentTextureSurface = true,
             featureTapsTriggersMapClick = true,
             symbolPlacementTransitionsEnabled = false,
+            tileZoomShift = 2.0,
         )
 
         PigeonConvert.applyMapOptions(options, sink, 2f)
@@ -263,6 +264,7 @@ class PigeonConvertTest {
                 "translucentTextureSurface true",
                 "featureTapsTriggersMapClick true",
                 "symbolPlacementTransitionsEnabled false",
+                "tileZoomShift 2.0",
             ),
             sink.calls,
         )
@@ -356,5 +358,6 @@ class PigeonConvertTest {
         override fun setFeatureTapsTriggersMapClick(triggers: Boolean) = record("featureTapsTriggersMapClick", triggers)
         override fun setSymbolPlacementTransitionsEnabled(enabled: Boolean) =
             record("symbolPlacementTransitionsEnabled", enabled)
+        override fun setTileZoomShift(shift: Double) = record("tileZoomShift", shift)
     }
 }

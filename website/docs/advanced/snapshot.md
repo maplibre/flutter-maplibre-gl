@@ -24,6 +24,8 @@ await file.writeAsBytes(bytes);
 
 The snapshot captures the current viewport exactly as rendered, including any added layers, annotations, and the camera position.
 
+One map option is not part of it: a snapshot is drawn without the [`tileZoomShift`](performance.md#tile-zoom-shift-android-ios) of the map, from the tiles of the camera zoom.
+
 Pass `width` and `height` in logical pixels to render at a size other than the current map view, keeping the camera position and style.
 
 ## Show snapshot in a dialog

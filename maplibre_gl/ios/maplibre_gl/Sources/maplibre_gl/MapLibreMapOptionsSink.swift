@@ -28,6 +28,7 @@ protocol MapLibreMapOptionsSink {
     func setAttributionButtonColor(color: Int)
     func setFeatureTapsTriggersMapClick(triggers: Bool)
     func setSymbolPlacementTransitionsEnabled(enabled: Bool)
+    func setTileZoomShift(shift: Double)
     func setLocationEngineProperties(
         enableHighAccuracy: Bool,
         distanceFilter: Double,
