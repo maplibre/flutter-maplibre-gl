@@ -132,6 +132,12 @@ On macOS, Windows and Linux the map follows the mouse and the trackpad:
 apply to these too. There is no mouse gesture for tilt yet: set it through the
 camera.
 
+## Easing on desktop
+
+On macOS, Windows and Linux, `easeCamera` eases along each
+`CameraAnimationInterpolation` curve exactly, as on web. Without one it eases
+along MapLibre Native's own ease out, as on Android and iOS.
+
 ## Cache and offline regions are shared
 
 The FFI engine opens the same database file as the SDK engine, with the same
