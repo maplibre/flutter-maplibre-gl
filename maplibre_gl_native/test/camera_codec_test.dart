@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/map_gestures.dart';
@@ -170,5 +171,76 @@ void main() {
     for (final MapEntry(key: update, value: message) in cases.entries) {
       expect(CameraCodec.updateError(update), message, reason: '$update');
     }
+  });
+
+  group('easing', () {
+    const nativeEaseOut = null;
+    const exact = {
+      CameraAnimationInterpolation.linear: mln.UnitBezier(x2: 1, y2: 1),
+      CameraAnimationInterpolation.easeInOut: mln.UnitBezier(
+        x1: 0.42,
+        x2: 0.58,
+        y2: 1,
+      ),
+      CameraAnimationInterpolation.easeOut: mln.UnitBezier(x2: 0.58, y2: 1),
+      CameraAnimationInterpolation.fastOutLinearIn: mln.UnitBezier(
+        x1: 0.4,
+        x2: 1,
+        y2: 1,
+      ),
+    };
+
+    mln.UnitBezier? easing(
+      CameraAnimationInterpolation? interpolation,
+      TargetPlatform platform,
+    ) => CameraCodec.easing(interpolation, platform: platform);
+
+    test('Android eases out along every curve but linear', () {
+      for (final interpolation in CameraAnimationInterpolation.values) {
+        expect(
+          easing(interpolation, TargetPlatform.android),
+          interpolation == CameraAnimationInterpolation.linear
+              ? exact[interpolation]
+              : nativeEaseOut,
+          reason: '$interpolation',
+        );
+      }
+    });
+
+    test('iOS eases along the curves that start at (0, 0)', () {
+      const ios = TargetPlatform.iOS;
+      expect(easing(CameraAnimationInterpolation.easeInOut, ios), isNull);
+      expect(
+        easing(CameraAnimationInterpolation.easeOut, ios),
+        exact[CameraAnimationInterpolation.easeOut],
+      );
+      expect(
+        easing(CameraAnimationInterpolation.fastOutLinearIn, ios),
+        const mln.UnitBezier(x2: 0.4),
+      );
+    });
+
+    test('desktop eases along each curve exactly', () {
+      for (final platform in [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ]) {
+        for (final MapEntry(key: interpolation, value: curve)
+            in exact.entries) {
+          expect(
+            easing(interpolation, platform),
+            curve,
+            reason: '$interpolation on $platform',
+          );
+        }
+      }
+    });
+
+    test('no interpolation is the native ease out everywhere', () {
+      for (final platform in TargetPlatform.values) {
+        expect(easing(null, platform), nativeEaseOut, reason: '$platform');
+      }
+    });
   });
 }

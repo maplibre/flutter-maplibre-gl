@@ -189,26 +189,36 @@ abstract final class CameraCodec {
     };
   }
 
-  /// The cubic Bezier of an `easeCamera` interpolation, as each platform's
-  /// SDK eases (see [CameraAnimationInterpolation]): Android eases along
-  /// MapLibre Native's ease out for every curve but linear, and iOS along the
-  /// curves that start at (0, 0). Null is MapLibre Native's own ease out.
+  /// The cubic Bezier of an `easeCamera` interpolation (see
+  /// [CameraAnimationInterpolation]). Android and iOS ease as their SDK does:
+  /// Android along MapLibre Native's ease out for every curve but linear, iOS
+  /// along the curves that start at (0, 0). Desktop has no SDK to match and
+  /// eases along each curve exactly. Null is MapLibre Native's own ease out.
   static mln.UnitBezier? easing(
     CameraAnimationInterpolation? interpolation, {
     TargetPlatform? platform,
   }) {
-    final ios = (platform ?? defaultTargetPlatform) == TargetPlatform.iOS;
+    final target = platform ?? defaultTargetPlatform;
+    final ios = target == TargetPlatform.iOS;
+    final desktop = switch (target) {
+      TargetPlatform.macOS ||
+      TargetPlatform.windows ||
+      TargetPlatform.linux => true,
+      _ => false,
+    };
     return switch (interpolation) {
       CameraAnimationInterpolation.linear => const mln.UnitBezier(
         x2: 1,
         y2: 1,
       ),
-      CameraAnimationInterpolation.easeOut when ios => const mln.UnitBezier(
-        x2: 0.58,
-        y2: 1,
-      ),
+      CameraAnimationInterpolation.easeInOut when desktop =>
+        const mln.UnitBezier(x1: 0.42, x2: 0.58, y2: 1),
+      CameraAnimationInterpolation.easeOut when ios || desktop =>
+        const mln.UnitBezier(x2: 0.58, y2: 1),
       CameraAnimationInterpolation.fastOutLinearIn when ios =>
         const mln.UnitBezier(x2: 0.4),
+      CameraAnimationInterpolation.fastOutLinearIn when desktop =>
+        const mln.UnitBezier(x1: 0.4, x2: 1, y2: 1),
       _ => null,
     };
   }

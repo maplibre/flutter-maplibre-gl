@@ -1959,7 +1959,17 @@ Future<List<(double, double)>> _recordWay(
       _ => (0, 0, 0.25, 1),
     };
   }
+  // The desktop has no SDK to match: it eases along each curve exactly, and
+  // along MapLibre Native's own curve when given none.
+  final desktop =
+      !kIsWeb &&
+      const [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ].contains(defaultTargetPlatform);
   return switch (interpolation) {
+    null when desktop => (0, 0, 0.25, 1),
     // maplibre-gl-js eases with its own default curve when given none.
     null => (0.25, 0.1, 0.25, 1),
     CameraAnimationInterpolation.easeInOut => (0.42, 0, 0.58, 1),
