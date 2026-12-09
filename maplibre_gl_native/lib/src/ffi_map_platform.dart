@@ -80,8 +80,8 @@ class FfiMapPlatform extends MapLibrePlatform
   var _cameraMoving = false;
   Timer? _idleTimer;
 
-  /// How long the camera stays still before the move counts as over. A
-  /// still camera renders no frame, so the end of a move is a pause.
+  /// How long the camera stays still after its last command ends before the
+  /// move counts as over, so a command right after it goes on with the move.
   static const _idleDelay = Duration(milliseconds: 120);
 
   AppLifecycleListener? _lifecycle;
@@ -315,7 +315,7 @@ class FfiMapPlatform extends MapLibrePlatform
       case mln.RuntimeEventType.mapCameraWillChange ||
           mln.RuntimeEventType.mapCameraIsChanging ||
           mln.RuntimeEventType.mapCameraDidChange:
-        _onCameraChange();
+        _onCameraEvent(event);
       case mln.RuntimeEventType.mapLoadingFailed:
         debugPrint('maplibre_gl_native: loading failed: ${event.message}');
       // Logged as MapLibre Android logs them: a style can't show its labels
@@ -371,16 +371,57 @@ class FfiMapPlatform extends MapLibrePlatform
   /// screen; null before the first frame.
   mln.Camera? _mapCamera;
 
+  /// The map state generation that [_mapCamera] comes from.
+  var _mapCameraGeneration = 0;
+
+  /// Camera commands that began and haven't ended yet. A command that cuts
+  /// another short ends it and begins at once, so the count stays up.
+  var _openCameraChanges = 0;
+
   /// Follows the camera through the map's camera events, as the SDKs do: a
-  /// move starts with the first change and ends once the camera stays still
-  /// for [_idleDelay] and no gesture holds it. The events come as the map
+  /// move starts with the first change and ends once every camera command
+  /// has ended and no gesture holds the camera. The events come as the map
   /// moves the camera, before a frame draws it, so the callbacks don't wait
   /// for the screen.
-  void _onCameraChange() {
+  void _onCameraEvent(mln.RuntimeEvent event) {
     final renderer = _renderer;
+    if (_disposed || renderer == null) return;
+    final command = switch (event.payload) {
+      mln.RuntimeEventPayloadCameraChange(:final value) =>
+        value.source == mln.CameraChangeSource.command,
+      _ => true,
+    };
+    final ended = event.type == mln.RuntimeEventType.mapCameraDidChange;
+    if (command) {
+      if (event.type == mln.RuntimeEventType.mapCameraWillChange) {
+        _openCameraChanges++;
+        _idleTimer?.cancel();
+      } else if (ended && _openCameraChanges > 0) {
+        _openCameraChanges--;
+      }
+    }
     // Before the first frame the map is still setting up its camera.
-    if (_disposed || renderer == null || _mapCamera == null) return;
-    final camera = renderer.map.getSnapshot().view.camera;
+    if (_mapCamera == null) return;
+    final snapshot = renderer.map.getSnapshot();
+    if (snapshot.generation >= event.generation) {
+      _onMapCamera(snapshot.view.camera, snapshot.generation);
+      if (ended) _armIdleIfStill();
+      return;
+    }
+    // The snapshot doesn't hold the change yet, so ask the map, which answers
+    // once its pending commands apply.
+    unawaited(
+      renderer.map.getCamera().then((result) {
+        if (_disposed) return;
+        _onMapCamera(result.camera, result.generation);
+        if (ended) _armIdleIfStill();
+      }),
+    );
+  }
+
+  void _onMapCamera(mln.Camera camera, int generation) {
+    if (generation < _mapCameraGeneration) return;
+    _mapCameraGeneration = generation;
     if (camera == _mapCamera) return;
     _mapCamera = camera;
     if (!_cameraMoving) {
@@ -394,13 +435,23 @@ class FfiMapPlatform extends MapLibrePlatform
     if (_trackCameraPosition) {
       onCameraMovePlatform(CameraCodec.position(camera));
     }
-    _armIdle();
+    // A change that no command or gesture began, as a resize, ends once the
+    // camera stays still.
+    if (_openCameraChanges == 0 && !_gestureMoving) _armIdle();
   }
 
+  void _armIdleIfStill() {
+    if (_cameraMoving && _openCameraChanges == 0 && !_gestureMoving) {
+      _armIdle();
+    }
+  }
+
+  /// Ends the move after [_idleDelay], unless the camera moves again.
   void _armIdle() {
     _idleTimer?.cancel();
     _idleTimer = Timer(_idleDelay, () {
       if (_disposed || !_cameraMoving || _gestureMoving) return;
+      if (_openCameraChanges > 0) return;
       _cameraMoving = false;
       onCameraIdlePlatform(_trackedPosition());
     });
@@ -413,7 +464,7 @@ class FfiMapPlatform extends MapLibrePlatform
 
   void _onGestureEnd() {
     _gestureMoving = false;
-    if (_cameraMoving) _armIdle();
+    _armIdleIfStill();
   }
 
   void _onTap(Offset point) => unawaited(() async {
