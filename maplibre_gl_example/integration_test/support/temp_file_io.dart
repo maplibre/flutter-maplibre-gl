@@ -17,8 +17,8 @@ Future<String> writeFileUrlWithSpace(String contents) async {
   final directory = await temporary.createTemp('maplibre gl ');
   final file = File('${directory.path}${Platform.pathSeparator}data.geojson');
   await file.writeAsString(contents);
-  // MapLibre Native reads the path after `file://` as it is, so a Windows
-  // path keeps its drive letter there, with forward slashes: a backslash
-  // cannot be in a url.
-  return 'file://${file.path.replaceAll(r'\', '/')}';
+  // A standard file url: forward slashes, and a Windows drive letter after
+  // `file:///`, which MapLibre Native opens on Windows too.
+  final path = file.path.replaceAll(r'\', '/');
+  return path.startsWith('/') ? 'file://$path' : 'file:///$path';
 }
