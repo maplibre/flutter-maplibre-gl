@@ -10,6 +10,11 @@ abstract interface class FfiMapHost {
   /// The map once it is created. Every platform call awaits it first.
   Future<mln.MapHandle> get readyMap;
 
+  /// The map once its view had a size, for the calls that read the camera
+  /// or draw with it, as takeSnapshot does. Fails with `MAP_DISPOSED` if the
+  /// map goes away first.
+  Future<mln.MapHandle> get sizedMap;
+
   /// The projection of the frame on screen, for screen points that match what
   /// the user sees. Only valid after [readyMap] completed.
   mln.MapProjectionHandle shownProjection();
