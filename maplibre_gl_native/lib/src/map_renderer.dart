@@ -208,15 +208,14 @@ final class MapRenderer {
     }
     final frame = rendered;
     // The target hands the frame to Flutter before the next one is demanded,
-    // so a ring target never renders into the image on screen.
-    unawaited(
-      _enqueue(() async {
-        if (_disposed || _asleep || !identical(session, _session)) return;
-        if (await _target.present(session)) onFrame?.call(frame);
-      }).whenComplete(() {
-        if (answered) _demandFrame();
-      }),
-    );
+    // so a ring target never renders into the image on screen. The queue
+    // already logs an error, so it must not also reach the zone as uncaught.
+    _enqueue(() async {
+      if (_disposed || _asleep || !identical(session, _session)) return;
+      if (await _target.present(session)) onFrame?.call(frame);
+    }).whenComplete(() {
+      if (answered) _demandFrame();
+    }).ignore();
   }
 
   void _retryLater() {
@@ -247,26 +246,25 @@ final class MapRenderer {
   /// last call wins.
   void setAsleep({required bool asleep}) {
     _wantAsleep = asleep;
-    unawaited(
-      _enqueue(() async {
-        if (_disposed || _wantAsleep == _asleep) return;
-        if (_wantAsleep) {
-          _asleep = true;
-          _capTimer?.cancel();
-          _capTimer = null;
-          _pendingToken = null;
-          if (pacing == FramePacing.library) _session.setFramePacing();
-          await _target.beforeRelease(_session);
-          await _session.release();
-          _target.releaseTexture();
-        } else {
-          _asleep = false;
-          _target.restoreTexture();
-          onTextureChanged?.call();
-          await _attach();
-        }
-      }),
-    );
+    // The queue logs an error.
+    _enqueue(() async {
+      if (_disposed || _wantAsleep == _asleep) return;
+      if (_wantAsleep) {
+        _asleep = true;
+        _capTimer?.cancel();
+        _capTimer = null;
+        _pendingToken = null;
+        if (pacing == FramePacing.library) _session.setFramePacing();
+        await _target.beforeRelease(_session);
+        await _session.release();
+        _target.releaseTexture();
+      } else {
+        _asleep = false;
+        _target.restoreTexture();
+        onTextureChanged?.call();
+        await _attach();
+      }
+    }).ignore();
   }
 
   /// Sizes the texture and the session. A new Surface moves the session.
