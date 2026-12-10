@@ -428,9 +428,12 @@ void main() {
       // The store as an earlier session would leave it, with the paused
       // region in it. A new directory each run, so no SQLite sidecar of an
       // earlier copy sits next to this one.
-      final directory = await (await getTemporaryDirectory()).createTemp(
-        'resume_test',
+      // The temporary directory of a sandboxed macOS app does not exist until
+      // something creates it.
+      final temporary = await (await getTemporaryDirectory()).create(
+        recursive: true,
       );
+      final directory = await temporary.createTemp('resume_test');
       addTearDown(() => directory.delete(recursive: true));
       final copy = await pumpUntil(
         tester,
