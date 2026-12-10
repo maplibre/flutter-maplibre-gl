@@ -217,7 +217,15 @@ final class PixelBufferTarget extends FrameTarget {
 
   @override
   Future<bool> present(RenderSessionHandle session) async {
-    final image = await session.readTexture();
+    final TextureReadbackResult image;
+    try {
+      image = await session.readTexture();
+    } on MaplibreException catch (error) {
+      // A resize ran after the frame was rendered, so the session has no
+      // frame to read yet: like a ring with no frame, wait for the next one.
+      if (error.status == Status.invalidState) return false;
+      rethrow;
+    }
     DesktopPlugin.updatePixelTexture(
       textureId,
       width: image.info.width,
