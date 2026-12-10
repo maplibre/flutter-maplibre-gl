@@ -15,6 +15,7 @@ import 'package:maplibre_gl_native/src/location/location_puck.dart';
 import 'package:maplibre_gl_native/src/location/user_location.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
 import 'package:maplibre_gl_native/src/ornaments/ornaments.dart';
+import 'package:maplibre_gl_native/src/size_gate.dart';
 import 'package:maplibre_gl_native/src/style/style_api.dart';
 import 'package:maplibre_gl_native/src/style/style_errors.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
@@ -44,6 +45,10 @@ class FfiMapPlatform extends MapLibrePlatform
 
   final _ready = Completer<MapRenderer>();
   var _disposed = false;
+
+  /// Holds back the calls that need the view to have a size: a map laid out
+  /// at 0x0 is created at once, as on the SDKs.
+  final _sizeGate = SizeGate();
 
   /// The Flutter texture of the map, which changes when a sleeping map
   /// wakes on a platform that gave its texture up.
@@ -110,10 +115,13 @@ class FfiMapPlatform extends MapLibrePlatform
     onPlatformViewCreated: onPlatformViewCreated,
   );
 
+  /// Creates the map at [extent]. A view without a size ([sized] false)
+  /// gets the smallest extent, and the calls that need a size wait for one.
   Future<void> _create(
     mln.LogicalExtent extent,
-    Map<String, dynamic> creationParams,
-  ) async {
+    Map<String, dynamic> creationParams, {
+    required bool sized,
+  }) async {
     final options = Map<String, dynamic>.from(
       creationParams['options'] as Map? ?? const {},
     );
@@ -161,7 +169,41 @@ class FfiMapPlatform extends MapLibrePlatform
       onShow: () => renderer.setAsleep(asleep: false),
     );
     live.add(this);
+    _sizeGate.hasSize = sized;
     _ready.complete(renderer);
+  }
+
+  /// Counts the layouts, so a resize that a newer layout overtook does not
+  /// give the view a size.
+  var _layout = 0;
+
+  /// Follows the size the view lays out at: null while it has none. The calls
+  /// waiting for a size run once the map was resized to it.
+  void _layOut(mln.LogicalExtent? extent) {
+    final renderer = _renderer;
+    if (_disposed || renderer == null) return;
+    final layout = ++_layout;
+    if (extent == null) {
+      _sizeGate.hasSize = false;
+      return;
+    }
+    void sized(Object? _) {
+      if (!_disposed && layout == _layout) _sizeGate.hasSize = true;
+    }
+
+    // A failed resize is logged by the renderer; the map keeps its extent.
+    unawaited(renderer.resize(extent).then(sized, onError: sized));
+  }
+
+  /// Runs [call] with the renderer once the view has a size, as the SDKs run
+  /// the calls that move the camera, or once it first had one for a call
+  /// that only [readsCamera]. See [SizeGate].
+  Future<T> _whenSized<T>(
+    Future<T> Function(MapRenderer renderer) call, {
+    bool readsCamera = false,
+  }) async {
+    final renderer = await _ready.future;
+    return _sizeGate.run(() => call(renderer), readsCamera: readsCamera);
   }
 
   // Options ------------------------------------------------------------------
@@ -225,8 +267,15 @@ class FfiMapPlatform extends MapLibrePlatform
     Map<String, dynamic> optionsUpdate,
   ) async {
     _applyOptions(optionsUpdate);
-    final renderer = await _ready.future;
-    _applyCameraLimits(renderer.map, optionsUpdate);
+    await _ready.future;
+    // Only the options that move the camera wait for a size, so the others
+    // keep their place among the calls made after them, as on iOS.
+    if (optionsUpdate.containsKey('cameraTargetBounds') ||
+        optionsUpdate.containsKey('minMaxZoomPreference')) {
+      await _whenSized(
+        (renderer) async => _applyCameraLimits(renderer.map, optionsUpdate),
+      );
+    }
     // A rebuilt widget with a new styleString loads it, as on Android, iOS
     // and web.
     if (optionsUpdate['styleString'] case final String style) {
@@ -481,6 +530,10 @@ class FfiMapPlatform extends MapLibrePlatform
   Future<mln.MapHandle> get readyMap async => (await _ready.future).map;
 
   @override
+  Future<mln.MapHandle> get sizedMap =>
+      _whenSized((renderer) async => renderer.map, readsCamera: true);
+
+  @override
   mln.MapProjectionHandle shownProjection() => _projectionOf();
 
   @override
@@ -647,14 +700,15 @@ class FfiMapPlatform extends MapLibrePlatform
     if (CameraCodec.updateError(update) case final message?) {
       throw PlatformException(code: _invalidArgument, message: message);
     }
-    final renderer = await _ready.future;
     try {
-      return await _moveCamera(
-        renderer,
-        update,
-        mode,
-        duration: duration,
-        interpolation: interpolation,
+      return await _whenSized(
+        (renderer) => _moveCamera(
+          renderer,
+          update,
+          mode,
+          duration: duration,
+          interpolation: interpolation,
+        ),
       );
     } on mln.MaplibreException catch (error) {
       if (error.status != mln.Status.invalidArgument) rethrow;
@@ -733,13 +787,19 @@ class FfiMapPlatform extends MapLibrePlatform
 
   @override
   Future<CameraPosition?> queryCameraPosition() async {
-    final renderer = await _ready.future;
+    final renderer = await _whenSized(
+      (renderer) async => renderer,
+      readsCamera: true,
+    );
     return CameraCodec.position((await renderer.map.getCamera()).camera);
   }
 
   @override
   Future<LatLngBounds> getVisibleRegion() async {
-    final renderer = await _ready.future;
+    final renderer = await _whenSized(
+      (renderer) async => renderer,
+      readsCamera: true,
+    );
     final width = renderer.extent.width.toDouble();
     final height = renderer.extent.height.toDouble();
     final corners = _withCurrentProjection(
@@ -813,7 +873,7 @@ class FfiMapPlatform extends MapLibrePlatform
   Future<List<Point<num>>> toScreenLocationBatch(
     Iterable<LatLng> latLngs,
   ) async {
-    await _ready.future;
+    await _whenSized((renderer) async => renderer, readsCamera: true);
     final list = latLngs.toList();
     if (!list.every((l) => l.latitude.isFinite && l.longitude.isFinite)) {
       throw PlatformException(
@@ -831,7 +891,7 @@ class FfiMapPlatform extends MapLibrePlatform
 
   @override
   Future<LatLng> toLatLng(Point<num> screenLocation) async {
-    await _ready.future;
+    await _whenSized((renderer) async => renderer, readsCamera: true);
     final x = screenLocation.x.toDouble();
     final y = screenLocation.y.toDouble();
     if (!x.isFinite || !y.isFinite) {
@@ -849,7 +909,7 @@ class FfiMapPlatform extends MapLibrePlatform
 
   @override
   Future<double> getMetersPerPixelAtLatitude(double latitude) async {
-    await _ready.future;
+    await _whenSized((renderer) async => renderer, readsCamera: true);
     return _withCurrentProjection(
       (projection) => projection.metersPerPixelAtLatitude(latitude),
     );
@@ -872,27 +932,25 @@ class FfiMapPlatform extends MapLibrePlatform
       _ => null,
     };
     unawaited(
-      _ready.future
-          .then(
-            (renderer) => renderer.map.updateCamera(
-              mln.CameraUpdate(
-                mode: mln.CameraUpdateMode.ease,
-                camera: mln.CameraOptions(
-                  center: CameraCodec.latLng(location.position),
-                  bearing: bearing,
-                ),
-                animation: glide == null
-                    ? const mln.AnimationOptions(durationMs: 750)
-                    : mln.AnimationOptions(
-                        durationMs: glide.inMilliseconds.toDouble(),
-                        easing: CameraCodec.easing(
-                          CameraAnimationInterpolation.linear,
-                        ),
-                      ),
-              ),
+      _whenSized(
+        (renderer) => renderer.map.updateCamera(
+          mln.CameraUpdate(
+            mode: mln.CameraUpdateMode.ease,
+            camera: mln.CameraOptions(
+              center: CameraCodec.latLng(location.position),
+              bearing: bearing,
             ),
-          )
-          .then<void>((_) {}, onError: (Object _) {}),
+            animation: glide == null
+                ? const mln.AnimationOptions(durationMs: 750)
+                : mln.AnimationOptions(
+                    durationMs: glide.inMilliseconds.toDouble(),
+                    easing: CameraCodec.easing(
+                      CameraAnimationInterpolation.linear,
+                    ),
+                  ),
+          ),
+        ),
+      ).then<void>((_) {}, onError: (Object _) {}),
     );
   }
 
@@ -967,23 +1025,26 @@ class FfiMapPlatform extends MapLibrePlatform
 
   /// Sets the camera padding that moves the map's center, as the SDKs do.
   @override
-  Future<void> updateContentInsets(EdgeInsets insets, bool animated) async {
-    final renderer = await _ready.future;
+  Future<void> updateContentInsets(EdgeInsets insets, bool animated) {
     final padding = mln.EdgeInsets(
       top: insets.top,
       left: insets.left,
       bottom: insets.bottom,
       right: insets.right,
     );
-    // New insets stop the move under way, as on Android and iOS, even when
-    // they jump: a jump that sets only the padding lets a flight go on.
-    await renderer.map.cancelCameraTransitions();
-    await renderer.map.updateCamera(
-      mln.CameraUpdate(
-        mode: animated ? mln.CameraUpdateMode.ease : mln.CameraUpdateMode.jump,
-        camera: mln.CameraOptions(padding: padding),
-      ),
-    );
+    return _whenSized((renderer) async {
+      // New insets stop the move under way, as on Android and iOS, even when
+      // they jump: a jump that sets only the padding lets a flight go on.
+      await renderer.map.cancelCameraTransitions();
+      await renderer.map.updateCamera(
+        mln.CameraUpdate(
+          mode: animated
+              ? mln.CameraUpdateMode.ease
+              : mln.CameraUpdateMode.jump,
+          camera: mln.CameraOptions(padding: padding),
+        ),
+      );
+    });
   }
 
   // Lifecycle ----------------------------------------------------------------
@@ -993,6 +1054,13 @@ class FfiMapPlatform extends MapLibrePlatform
     if (_disposed) return;
     _disposed = true;
     live.remove(this);
+    _sizeGate.close();
+    // A map disposed while it was being created fails the calls waiting
+    // for it.
+    if (!_ready.isCompleted) {
+      _ready.future.ignore();
+      _ready.completeError(StyleErrors.mapDisposed());
+    }
     _idleTimer?.cancel();
     _lifecycle?.dispose();
     unawaited(_events.close());
@@ -1041,17 +1109,22 @@ class _FfiMapViewState extends State<_FfiMapView> {
     scaleFactor: MediaQuery.devicePixelRatioOf(context),
   );
 
-  void _ensureCreated(Size size) {
+  /// Creates the map on the first layout, even at 0x0, as the SDKs do, and
+  /// follows the size of the later ones.
+  void _onLayout(Size size) {
     if (_creating) {
-      final renderer = widget.platform.renderer;
-      if (renderer != null) unawaited(renderer.resize(_extent(size)));
+      widget.platform._layOut(size.isEmpty ? null : _extent(size));
       return;
     }
     _creating = true;
     final id = _nextId++;
     unawaited(
       widget.platform
-          ._create(_extent(size), widget.creationParams)
+          ._create(
+            _extent(size),
+            widget.creationParams,
+            sized: !size.isEmpty,
+          )
           .then((_) {
             if (!mounted) return;
             setState(() {});
@@ -1073,13 +1146,13 @@ class _FfiMapViewState extends State<_FfiMapView> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final size = constraints.biggest;
-      if (size.isEmpty || !size.isFinite) return const SizedBox.expand();
+      if (!size.isFinite) return const SizedBox.expand();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _ensureCreated(size);
+        if (mounted) _onLayout(size);
       });
       final platform = widget.platform;
       final renderer = platform.renderer;
-      if (renderer == null) return const SizedBox.expand();
+      if (renderer == null || size.isEmpty) return const SizedBox.expand();
       return Stack(
         fit: StackFit.expand,
         children: [

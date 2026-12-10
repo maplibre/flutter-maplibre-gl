@@ -575,7 +575,9 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
   /// offscreen as Android's snapshotter does. A newer call cancels this one.
   @override
   Future<Uint8List> takeSnapshot({int? width, int? height}) async {
-    final map = await readyMap;
+    // Waits for the view to have a size, as on iOS: before that the snapshot
+    // would come out at the smallest extent.
+    final map = await sizedMap;
     if (!_styleUsable) {
       throw PlatformException(
         code: FeatureErrors.styleNotReady,
