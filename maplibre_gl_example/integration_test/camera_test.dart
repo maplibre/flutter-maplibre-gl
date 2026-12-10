@@ -1698,10 +1698,12 @@ void main() {
 
   // A camera call on a map without a size aborted the app on iOS: the
   // projection of a 0x0 view yields NaN (#819). There the calls that move the
-  // camera wait for the view to have a size. Android and web lay a map out
-  // differently, so these run on iOS only.
+  // camera wait for the view to have a size. The Android SDK and web lay a
+  // map out differently, so these run on iOS, and with the FFI engine, which
+  // waits as iOS does on every platform.
   group('a map without a size', () {
-    final skip = testPlatform != TestPlatform.ios;
+    final skip =
+        testPlatform != TestPlatform.ios && !const bool.fromEnvironment('FFI');
 
     testWidgets('runs the calls that move the camera once it has one', (
       tester,
@@ -1806,6 +1808,10 @@ void main() {
       final controller = await pumpMap(tester, resizableSize: size);
 
       final move = controller.moveCamera(CameraUpdate.zoomTo(5));
+      // The FFI engine fails the call while the map is torn down, before the
+      // check below listens: keep that from counting as an uncaught error.
+      // The check still gets the error.
+      move.ignore();
       await pumpFor(tester, const Duration(milliseconds: 300));
       await tester.pumpWidget(const SizedBox());
 
