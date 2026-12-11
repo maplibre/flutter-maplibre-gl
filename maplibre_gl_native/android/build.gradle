@@ -1,0 +1,54 @@
+group 'org.maplibre.maplibreglnative'
+version '1.0-SNAPSHOT'
+
+buildscript {
+    ext.kotlin_version = '2.4.21'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+// Same as maplibre_gl: apply KGP only when nothing registered Kotlin yet
+// (AGP 9 built-in Kotlin, or Flutter 3.44+ applying it for us).
+if (project.extensions.findByName('kotlin') == null) {
+    project.pluginManager.apply('kotlin-android')
+}
+
+android {
+    namespace 'org.maplibre.maplibreglnative'
+    compileSdk 36
+
+    defaultConfig {
+        minSdkVersion 24
+        // Keeps the classes that Dart reaches through JNI.
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}

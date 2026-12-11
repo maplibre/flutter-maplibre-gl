@@ -132,6 +132,7 @@ nav:
       - Feature State: advanced/feature-state.md
       - User Location: advanced/user-location.md
       - Startup & Performance: advanced/performance.md
+      - Experimental FFI Engine: advanced/ffi-engine.md
   - Compare:
     - compare/index.md
     - Why MapLibre GL: compare/why-maplibre.md
