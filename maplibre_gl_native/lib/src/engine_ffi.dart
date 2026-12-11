@@ -8,7 +8,7 @@ import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.da
 /// Switches maplibre_gl to the FFI engine.
 abstract final class MapLibreGlNative {
   /// Makes every map built from now on render with the FFI engine. Call it
-  /// before `runApp()`. Does nothing outside Android and iOS.
+  /// before `runApp()`. Does nothing on other platforms.
   ///
   /// [pacing] defaults to [FramePacing.dartDemand]: on Android the library's
   /// pacing follows the main thread's looper, which in Flutter also runs Dart,
@@ -21,6 +21,10 @@ abstract final class MapLibreGlNative {
     // file as MapLibre Android and iOS.
     MapLibreGlobalPlatform.instance = FfiGlobalPlatform();
   }
+
+  /// Called by Flutter at startup on macOS, Windows and Linux, where
+  /// maplibre_gl has no other engine, so an app there needs no call to [use].
+  static void registerWith() => use();
 
   /// The frame counters of the map built last, or null without one. For
   /// benchmarks.

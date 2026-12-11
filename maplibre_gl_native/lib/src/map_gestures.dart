@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
@@ -120,8 +121,15 @@ class _MapGesturesState extends State<MapGestures> {
   var _moving = false;
   var _pointersDown = false;
 
+  /// Whether a trackpad gesture is on, which Flutter counts as two fingers.
+  var _trackpad = false;
+
   /// Degrees of pitch per logical pixel of a two-finger vertical drag.
   static const _tiltPerPixel = 0.25;
+
+  /// Logical pixels of mouse wheel scrolling per zoom level: a third of a
+  /// level per notch of about 50 pixels, as the C API recommends.
+  static const _wheelPixelsPerLevel = 150.0;
 
   /// Whether the detector listens for double taps, which holds each tap
   /// back until a second one can no longer come.
@@ -260,6 +268,8 @@ class _MapGesturesState extends State<MapGestures> {
     }
     final flags = widget.flags;
     final twoFingers = details.pointerCount > 1;
+    // A trackpad scrolls, pinches and twists, and never tilts.
+    if (_trackpad) _mode = _TwoFingerMode.transform;
     if (twoFingers && _mode == _TwoFingerMode.undecided) {
       _twoFingerTravel += details.focalPointDelta;
       final pinched = (details.scale - 1).abs() > 0.05;
@@ -348,9 +358,33 @@ class _MapGesturesState extends State<MapGestures> {
     );
   }
 
+  /// Zooms around the cursor by a mouse wheel scroll, in eased steps.
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !widget.flags.zoom) return;
+    final dy = event.scrollDelta.dy;
+    if (dy == 0) return;
+    // Claims the scroll, so a scrollable around the map does not scroll too.
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      _start();
+      _handle(
+        GestureInputDelta(
+          GestureDelta(
+            hasAnchor: true,
+            anchor: _point(event.localPosition),
+            discrete: true,
+            zoom: (-dy / _wheelPixelsPerLevel).clamp(-1.0, 1.0),
+          ),
+        ),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Listener(
     onPointerDown: (event) => _downPoint = event.localPosition,
+    onPointerPanZoomStart: (_) => _trackpad = true,
+    onPointerPanZoomEnd: (_) => _trackpad = false,
+    onPointerSignal: _onPointerSignal,
     child: _detector(),
   );
 

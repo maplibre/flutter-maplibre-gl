@@ -2,14 +2,14 @@ part of '../maplibre_gl_platform_interface.dart';
 
 /// Easing curve for [MapLibreMapController.easeCamera] animations.
 ///
-/// Web eases along each curve exactly. MapLibre Android offers only linear or
-/// MapLibre Native's own ease out, `(0, 0, 0.25, 1)`, used for every other
-/// value. MapLibre iOS can only ease along curves starting with `(0, 0)`, so
-/// [easeInOut] falls back to that ease out there too.
+/// Web and desktop ease along each curve exactly. MapLibre Android offers
+/// only linear or MapLibre Native's own ease out, `(0, 0, 0.25, 1)`, used for
+/// every other value. MapLibre iOS can only ease along curves starting with
+/// `(0, 0)`, so [easeInOut] falls back to that ease out there too.
 ///
-/// Without an interpolation, `easeCamera` uses [easeInOut], so the ease out
-/// above, on Android and iOS, and MapLibre GL JS's own `(0.25, 0.1, 0.25, 1)`
-/// on web.
+/// Without an interpolation, `easeCamera` eases along the ease out above on
+/// Android, iOS and desktop, and along MapLibre GL JS's own
+/// `(0.25, 0.1, 0.25, 1)` on web.
 enum CameraAnimationInterpolation {
   /// Constant speed throughout the animation, on every platform.
   ///

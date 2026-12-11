@@ -14,9 +14,9 @@ final class _Symbol extends Struct {
   external Pointer<Void> address;
 }
 
-/// The iOS plugin, called through its C API in
-/// `ios/maplibre_gl_native/Sources/maplibre_gl_native/include/maplibre_gl_native/maplibre_gl_native_api.h`.
-abstract final class IosPlugin {
+/// The iOS and macOS plugin, called through its C API in
+/// `darwin/maplibre_gl_native/Sources/maplibre_gl_native/include/maplibre_gl_native/maplibre_gl_native_api.h`.
+abstract final class DarwinPlugin {
   /// The C API by name, from the table of `+[MapLibreGlNativePlugin symbols]`.
   ///
   /// Swift Package Manager links the plugin statically into the app, whose
@@ -46,7 +46,7 @@ abstract final class IosPlugin {
         'MapLibreGlNativePlugin'.toNativeUtf8(allocator: arena),
       );
       if (pluginClass == nullptr) {
-        throw StateError('The maplibre_gl_native iOS plugin is not linked.');
+        throw StateError('The maplibre_gl_native plugin is not linked.');
       }
       final table = sendSymbols(
         pluginClass,

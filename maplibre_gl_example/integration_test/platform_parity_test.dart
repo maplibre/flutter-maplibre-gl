@@ -2378,12 +2378,11 @@ void main() {
         // The host does not exist, so nothing leaves the browser.
         var url = 'https://tiles.invalid/a b.json';
         if (!kIsWeb) {
-          final path = await pumpUntil(
+          url = await pumpUntil(
             tester,
-            writeFileInDirectoryWithSpace(jsonEncode(_onePoint)),
-            'writeFileInDirectoryWithSpace',
+            writeFileUrlWithSpace(jsonEncode(_onePoint)),
+            'writeFileUrlWithSpace',
           );
-          url = 'file://$path';
         }
 
         await pumpUntil(
