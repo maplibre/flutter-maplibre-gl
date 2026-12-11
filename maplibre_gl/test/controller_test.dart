@@ -507,6 +507,27 @@ void main() {
       expect(calls.first.namedArgs['filter'], filter);
     });
 
+    test(
+      'setLayerProperties omits unset properties and sends resetToDefault as null',
+      () async {
+        await controller.setLayerProperties(
+          'layer-1',
+          const SymbolLayerProperties(
+            iconOpacity: 0.5,
+            textField: resetToDefault,
+          ),
+        );
+
+        final calls = platform.callsFor('setLayerProperties');
+        expect(calls.length, 1);
+        expect(calls.first.positionalArgs[0], 'layer-1');
+        expect(calls.first.positionalArgs[1], {
+          'icon-opacity': 0.5,
+          'text-field': null,
+        });
+      },
+    );
+
     test('removeLayer delegates to platform', () async {
       await controller.removeLayer('layer-1');
 
