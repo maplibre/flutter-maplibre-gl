@@ -368,8 +368,8 @@ jobs:
         working-directory: maplibre_gl_example
         run: flutter test integration_test/all_tests.dart -d ${{ steps.simulator.outputs.udid }} --dart-define=FFI=${{ matrix.backend == 'ffi' }}
 
-  # macOS has only the FFI engine. The build must pass; the integration
-  # tests report without blocking, as on the other platforms' FFI jobs.
+  # macOS has only the FFI engine. The build and the integration tests must
+  # pass.
   integration-macos:
     name: "Integration tests (macOS, ffi)"
     needs: changes
@@ -389,21 +389,14 @@ jobs:
         run: flutter build macos --debug
       - name: Run integration tests
         id: tests
-        continue-on-error: true
         timeout-minutes: 60
         working-directory: maplibre_gl_example
         run: flutter test integration_test/all_tests.dart -d macos --dart-define=FFI=true
-      - name: Report failures
-        if: steps.tests.outcome != 'success'
-        run: echo "::warning::Integration tests failed on macOS (FFI engine, not blocking)."
 
-  # Windows and Linux have only the FFI engine. The runners have no GPU, so
-  # these jobs check that the example and the plugin's C++ build; flutter
-  # build gets the dependencies and the MapLibre Native library itself.
   # Windows and Linux have only the FFI engine. The runners have no GPU, so
   # the map renders through Mesa's lavapipe, a software Vulkan driver, and
   # copies its frames through the CPU: the zero-copy paths need a real GPU.
-  # The build must pass; the integration tests report without blocking.
+  # The build and the integration tests must pass.
   integration-windows:
     name: "Integration tests (Windows, ffi)"
     needs: changes
@@ -440,13 +433,9 @@ jobs:
           New-ItemProperty -Force -Path $drivers -Name $icd.FullName -PropertyType DWord -Value 0 | Out-Null
       - name: Run integration tests
         id: tests
-        continue-on-error: true
         timeout-minutes: 45
         working-directory: maplibre_gl_example
         run: flutter test integration_test/all_tests.dart -d windows --dart-define=FFI=true
-      - name: Report failures
-        if: steps.tests.outcome != 'success'
-        run: echo "::warning::Integration tests failed on Windows (FFI engine, not blocking)."
 
   integration-linux:
     name: "Integration tests (Linux, ffi)"
@@ -474,13 +463,9 @@ jobs:
         run: flutter build linux --debug
       - name: Run integration tests
         id: tests
-        continue-on-error: true
         timeout-minutes: 45
         working-directory: maplibre_gl_example
         run: xvfb-run -a flutter test integration_test/all_tests.dart -d linux --dart-define=FFI=true
-      - name: Report failures
-        if: steps.tests.outcome != 'success'
-        run: echo "::warning::Integration tests failed on Linux (FFI engine, not blocking)."
 
   # On main, build web in release mode and upload it so the docs deploy can
   # reuse it (no second web build). On PRs/other branches, a plain web build:
