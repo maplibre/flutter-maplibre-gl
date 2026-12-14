@@ -75,6 +75,11 @@ final class TrackedDownload {
   bool get ended => _ended;
   bool _ended = false;
 
+  /// Whether the app paused the download. The library reports the pause only
+  /// after the call that asked for it returns, so until then its last status
+  /// still reads active.
+  bool paused = false;
+
   Duration? _lastProgressAt;
   int _lastCompletedCount = -1;
   bool _startReported = false;
@@ -124,6 +129,7 @@ final class TrackedDownload {
   StatusStep checkLimit(int? limit) {
     final status = _lastStatus;
     if (_ended ||
+        paused ||
         status == null ||
         status.downloadState != mln.OfflineRegionDownloadState.active ||
         !exceedsTileCountLimit(status, limit)) {

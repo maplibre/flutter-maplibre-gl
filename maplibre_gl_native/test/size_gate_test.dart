@@ -51,11 +51,20 @@ void main() {
   test('a call made while others wait goes after them', () async {
     final gate = SizeGate();
     final log = <String>[];
-    final a = gate.run(() async => log.add('a'));
-    gate.hasSize = true;
+    final first = Completer<void>();
+    final a = gate.run(() async {
+      await first.future;
+      log.add('a');
+    });
     final b = gate.run(() async => log.add('b'));
-    await Future.wait([a, b]);
-    expect(log, ['a', 'b']);
+    gate.hasSize = true;
+    // The view has a size, but b still waits behind a.
+    final d = gate.run(() async => log.add('d'));
+    await settle();
+    expect(log, isEmpty);
+    first.complete();
+    await Future.wait([a, b, d]);
+    expect(log, ['a', 'b', 'd']);
   });
 
   test('a call that reads the camera waits only for the first size', () async {
