@@ -534,7 +534,7 @@ void main() {
         final finger = _Finger(tester);
         await finger.down(await _onScreen(tester, controller, value.at));
         await finger.up();
-        await pumpFor(tester, const Duration(milliseconds: 500));
+        await pumpUntilTrue(tester, () => taps.isNotEmpty, 'tap on $key');
         expect(taps, ['${_generatedIds[key]}'], reason: 'tap on $key');
         taps.clear();
       }
@@ -567,7 +567,7 @@ void main() {
         final finger = _Finger(tester);
         await finger.down(at);
         await finger.up();
-        await pumpFor(tester, const Duration(milliseconds: 500));
+        await pumpUntilTrue(tester, () => taps.isNotEmpty, 'tap on $key');
         expect(taps, [value.id.toString()], reason: 'tap on $key');
         taps.clear();
 
@@ -576,7 +576,7 @@ void main() {
           await finger.moveBy(const Offset(2, 0));
         }
         await finger.up();
-        await pumpFor(tester, const Duration(milliseconds: 500));
+        await pumpUntilTrue(tester, () => drags.isNotEmpty, 'drag of $key');
         expect(drags, {value.id.toString()}, reason: 'drag of $key');
         drags.clear();
       }

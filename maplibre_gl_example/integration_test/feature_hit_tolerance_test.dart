@@ -83,7 +83,7 @@ void main() {
       await finger.moveBy(const Offset(4, 0));
     }
     await finger.up();
-    await _settle(tester);
+    await map.dragEnded();
 
     expect(map.drags, isNotEmpty);
     expect(map.drags.first.type, DragEventType.start);
@@ -107,16 +107,12 @@ void main() {
       await finger.moveBy(const Offset(0, 4));
     }
     await finger.up();
-    await _settle(tester);
+    await map.dragEnded();
 
     expect(map.drags, isNotEmpty);
     expect(map.drags.map((d) => d.id).toSet(), {draggable.id});
   });
 }
-
-/// Lets the platform view answer.
-Future<void> _settle(WidgetTester tester) =>
-    pumpFor(tester, const Duration(milliseconds: 500));
 
 /// One finger whose events carry real timestamps.
 ///
@@ -211,8 +207,19 @@ class _MapProbe {
     final finger = _Finger(tester);
     await finger.down(onScreen(fromCenter));
     await finger.up();
-    await _settle(tester);
+    await pumpUntilTrue(
+      tester,
+      () => featureTaps.isNotEmpty || clicks.isNotEmpty,
+      'tap',
+    );
   }
+
+  /// Waits for the end of the drag the test just made.
+  Future<void> dragEnded() => pumpUntilTrue(
+    tester,
+    () => drags.isNotEmpty && drags.last.type == DragEventType.end,
+    'drag end',
+  );
 }
 
 Future<_MapProbe> _pumpMap(WidgetTester tester) async {

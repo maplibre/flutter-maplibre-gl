@@ -208,6 +208,22 @@ Future<void> pumpFor(WidgetTester tester, Duration duration) async {
   }
 }
 
+/// Pumps frames until [done] holds, for a callback that a gesture brings in
+/// later: a tap first waits out the double tap timeout, then looks up the
+/// feature under it. Fails with [label] after [timeout].
+Future<void> pumpUntilTrue(
+  WidgetTester tester,
+  bool Function() done,
+  String label, {
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!done()) {
+    if (DateTime.now().isAfter(deadline)) fail('Timed out waiting for $label');
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 /// Polls [read] while pumping frames until [accept] holds, returning the last
 /// value read. Fails with [label] after [timeout]. Use it for results that
 /// depend on rendering, such as rendered-feature queries.
