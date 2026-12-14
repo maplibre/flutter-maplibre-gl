@@ -50,7 +50,9 @@ enum HoverEventType { enter, move, leave }
 /// With `true`, MapLibre stops requesting tiles, styles, sprites and glyphs
 /// from the network and draws from what is already in the cache or in
 /// downloaded offline regions. With `false`, it follows the device's network
-/// state again. The setting applies to every map in the app.
+/// state again; the FFI engine has no such state and simply goes back online,
+/// where a request made without a network fails as usual. The setting applies
+/// to every map in the app.
 ///
 /// Android and desktop only. Throws an [UnsupportedError] on iOS, where the
 /// MapLibre iOS SDK has no offline switch, and on web.

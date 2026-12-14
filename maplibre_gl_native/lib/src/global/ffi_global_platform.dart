@@ -49,7 +49,7 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
   @override
   Future<void> installOfflineMapTiles(String tilesDb) async {
     final destination = File(_native.databasePath);
-    if (!tilesDb.startsWith('/')) {
+    if (!_isAbsolutePath(tilesDb)) {
       final ByteData data;
       try {
         data = await _native.loadAsset(tilesDb);
@@ -90,6 +90,14 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
       await input.close();
     }
   }
+
+  /// Whether [path] is absolute on POSIX or on Windows, whatever the host:
+  /// `/x`, `C:\x`, `C:/x`, a UNC `\\server\share` or a rooted `\x`.
+  /// Anything else is an asset key.
+  static bool _isAbsolutePath(String path) =>
+      path.startsWith('/') ||
+      path.startsWith(r'\') ||
+      RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path);
 
   static PlatformException _noTilesDatabase(String tilesDb) =>
       PlatformException(
@@ -263,8 +271,9 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
 
   @override
   Future<void> pauseOfflineRegionDownload(int id) async {
-    if (_downloads.containsKey(id)) {
+    if (_downloads[id] case final tracked?) {
       // Android pauses a followed download without looking it up.
+      tracked.paused = true;
       await _quietly(() => _store.setDownloadState(id, active: false));
       return;
     }
@@ -279,7 +288,8 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
 
   @override
   Future<void> resumeOfflineRegionDownload(int id) async {
-    if (_downloads.containsKey(id)) {
+    if (_downloads[id] case final tracked?) {
+      tracked.paused = false;
       await _quietly(() => _activate(id));
       return;
     }

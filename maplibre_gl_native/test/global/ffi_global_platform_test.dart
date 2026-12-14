@@ -80,12 +80,15 @@ void main() {
       );
       expect(events, isEmpty, reason: 'the start follows the answer');
 
+      // The start, then the status the library reports for it.
       await settle();
-      store().emit(1, status(completed: 4));
       native.now = const Duration(seconds: 1);
+      store().emit(1, status(completed: 4));
+      native.now = const Duration(seconds: 2);
       store().emit(1, status(completed: 10));
       await settle();
       expect(events, [
+        isA<InProgress>().having((e) => e.progress, 'progress', 0.0),
         isA<InProgress>().having((e) => e.progress, 'progress', 0.0),
         isA<InProgress>().having((e) => e.progress, 'progress', 40.0),
         isA<Success>(),
@@ -147,6 +150,55 @@ void main() {
       expect(first.last, errorEvent('REGION_REPLACED'));
       expect(store().regions.keys, [second.id]);
       expect(second.id, isNot(1));
+      // A status the library sent before the replacement is dropped.
+      final events = first.length;
+      final calls = store().calls.length;
+      store().onStatus(1, status(completed: 10));
+      await settle();
+      expect(first, hasLength(events));
+      expect(store().calls, hasLength(calls));
+    });
+
+    test('keeps a stored region of another area', () async {
+      final first = <DownloadRegionStatus>[];
+      await platform.downloadOfflineRegion(area, onEvent: first.add);
+      final LatLngBounds(:southwest, :northeast) = area.bounds;
+      OfflineRegionDefinition like({
+        String? mapStyleUrl,
+        double? minZoom,
+        double? maxZoom,
+        bool includeIdeographs = false,
+        LatLng? sw,
+        LatLng? ne,
+      }) => OfflineRegionDefinition(
+        bounds: LatLngBounds(
+          southwest: sw ?? southwest,
+          northeast: ne ?? northeast,
+        ),
+        mapStyleUrl: mapStyleUrl ?? area.mapStyleUrl,
+        minZoom: minZoom ?? area.minZoom,
+        maxZoom: maxZoom ?? area.maxZoom,
+        includeIdeographs: includeIdeographs,
+      );
+      // Each differs from the first area in one field only.
+      final others = [
+        like(mapStyleUrl: 'https://example.com/other.json'),
+        like(includeIdeographs: true),
+        like(minZoom: 1),
+        like(maxZoom: 11),
+        like(sw: LatLng(0, southwest.longitude)),
+        like(sw: LatLng(southwest.latitude, 1)),
+        like(ne: LatLng(5, northeast.longitude)),
+        like(ne: LatLng(northeast.latitude, 6)),
+      ];
+      for (final other in others) {
+        await platform.downloadOfflineRegion(other);
+      }
+      expect(store().regions, hasLength(1 + others.length));
+      expect(store().regions, contains(1));
+      await settle();
+      expect(first, isNotEmpty);
+      expect(first, everyElement(isA<InProgress>()));
     });
 
     test('takes onEvent only in the root isolate', () async {
@@ -198,6 +250,48 @@ void main() {
       await settle();
       expect(events.last, errorEvent('TILE_COUNT_LIMIT_EXCEEDED'));
       expect(store().regions, isEmpty);
+    });
+
+    test(
+      'keeps a paused download under a lower limit until it resumes',
+      () async {
+        final events = <DownloadRegionStatus>[];
+        await platform.downloadOfflineRegion(area, onEvent: events.add);
+        await settle();
+        store().emit(1, status(completed: 1, requiredTiles: 500));
+        await platform.pauseOfflineRegionDownload(1);
+        // The status of the pause arrives.
+        await settle();
+        await platform.setOfflineTileCountLimit(400);
+        await settle();
+        expect(events, isNot(contains(isA<Error>())));
+        expect(store().regions, contains(1));
+        expect(store().regions[1]!.active, isFalse);
+
+        await platform.resumeOfflineRegionDownload(1);
+        // The status of the start holds no tile count yet.
+        await settle();
+        expect(store().regions, contains(1));
+        store().emit(1, status(completed: 1, requiredTiles: 500));
+        await settle();
+        expect(events.last, errorEvent('TILE_COUNT_LIMIT_EXCEEDED'));
+        expect(store().regions, isEmpty);
+      },
+    );
+
+    // The library reports the pause after the call returns, so its last
+    // status still reads active when the limit changes.
+    test('keeps a download paused just before the limit drops', () async {
+      final events = <DownloadRegionStatus>[];
+      await platform.downloadOfflineRegion(area, onEvent: events.add);
+      await settle();
+      store().emit(1, status(completed: 1, requiredTiles: 500));
+      await settle();
+      await platform.pauseOfflineRegionDownload(1);
+      await platform.setOfflineTileCountLimit(400);
+      await settle();
+      expect(events, isNot(contains(isA<Error>())));
+      expect(store().regions, contains(1));
     });
 
     test(
@@ -318,8 +412,13 @@ void main() {
       await platform.deleteOfflineRegion(1);
       expect(events.last, errorEvent('REGION_DELETED'));
       expect(store().regions, isEmpty);
-      store().emit(1, status(completed: 10));
-      expect(events.last, errorEvent('REGION_DELETED'));
+      // A status the library sent before the delete is dropped.
+      final reported = events.length;
+      final calls = store().calls.length;
+      store().onStatus(1, status(completed: 10));
+      await settle();
+      expect(events, hasLength(reported));
+      expect(store().calls, hasLength(calls));
       await expectLater(
         platform.deleteOfflineRegion(1),
         throwsA(platformError('REGION_NOT_FOUND')),
@@ -443,6 +542,29 @@ void main() {
       native.assets['assets/tiles.db'] = Uint8List.fromList([4, 5]);
       await platform.installOfflineMapTiles('assets/tiles.db');
       expect(File(native.databasePath).readAsBytesSync(), [4, 5]);
+    });
+
+    test('installOfflineMapTiles reads a Windows path from disk', () async {
+      // Each path is also an asset key, so a lookup as an asset would
+      // install it rather than fail.
+      for (final path in [
+        r'C:\nowhere\tiles.db',
+        'C:/nowhere/tiles.db',
+        r'\\nowhere.invalid\share\tiles.db',
+      ]) {
+        native.assets[path] = Uint8List.fromList([4, 5]);
+        await expectLater(
+          platform.installOfflineMapTiles(path),
+          throwsA(
+            platformError(
+              'INVALID_ARGUMENT',
+              'No offline tiles database at $path',
+            ),
+          ),
+          reason: path,
+        );
+      }
+      expect(File(native.databasePath).existsSync(), isFalse);
     });
 
     test('installOfflineMapTiles rejects a missing file or asset', () async {

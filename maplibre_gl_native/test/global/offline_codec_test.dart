@@ -204,15 +204,37 @@ void main() {
         1,
       );
       expect(sameArea(tilePyramid, wanted), isTrue);
-      expect(
-        sameArea(tilePyramid, wanted.copyWith(includeIdeographs: true)),
-        isFalse,
-      );
-      expect(sameArea(tilePyramid, wanted.copyWith(maxZoom: 11)), isFalse);
-      expect(
-        sameArea(tilePyramid, wanted.copyWith(styleUrl: 'https://other')),
-        isFalse,
-      );
+      final bounds = wanted.bounds;
+      // Each differs from the stored area in one field only.
+      final others = {
+        'includeIdeographs': wanted.copyWith(includeIdeographs: true),
+        'minZoom': wanted.copyWith(minZoom: 2),
+        'maxZoom': wanted.copyWith(maxZoom: 11),
+        'styleUrl': wanted.copyWith(styleUrl: 'https://other'),
+        'south': wanted.copyWith(
+          bounds: bounds.copyWith(
+            southwest: bounds.southwest.copyWith(latitude: 0),
+          ),
+        ),
+        'west': wanted.copyWith(
+          bounds: bounds.copyWith(
+            southwest: bounds.southwest.copyWith(longitude: 1),
+          ),
+        ),
+        'north': wanted.copyWith(
+          bounds: bounds.copyWith(
+            northeast: bounds.northeast.copyWith(latitude: 5),
+          ),
+        ),
+        'east': wanted.copyWith(
+          bounds: bounds.copyWith(
+            northeast: bounds.northeast.copyWith(longitude: 6),
+          ),
+        ),
+      };
+      for (final MapEntry(key: field, value: other) in others.entries) {
+        expect(sameArea(tilePyramid, other), isFalse, reason: field);
+      }
     });
   });
 

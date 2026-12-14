@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_gl_native/src/global/global_native.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
@@ -106,10 +108,37 @@ final class FakeStore implements OfflineStore {
     return _region(id).status;
   }
 
+  /// Sets the download state and, as the library does, reports the status
+  /// of a change later, if the region is still observed then. A start
+  /// counts again from the style; a pause keeps the counts.
   @override
   Future<void> setDownloadState(int id, {required bool active}) async {
     _enter('setDownloadState($id, $active)');
-    _region(id).active = active;
+    final region = _region(id);
+    if (region.active == active) return;
+    region.active = active;
+    final old = region.status;
+    final status = region.status = active
+        ? const mln.OfflineRegionStatus(
+            downloadState: mln.OfflineRegionDownloadState.active,
+            requiredResourceCount: 1,
+          )
+        : mln.OfflineRegionStatus(
+            completedResourceCount: old.completedResourceCount,
+            completedResourceSize: old.completedResourceSize,
+            completedTileCount: old.completedTileCount,
+            requiredTileCount: old.requiredTileCount,
+            completedTileSize: old.completedTileSize,
+            requiredResourceCount: old.requiredResourceCount,
+            requiredResourceCountIsPrecise: old.requiredResourceCountIsPrecise,
+            complete: old.complete,
+          );
+    if (!region.observed) return;
+    Timer.run(() {
+      if (identical(regions[id], region) && region.observed) {
+        onStatus(id, status);
+      }
+    });
   }
 
   @override
