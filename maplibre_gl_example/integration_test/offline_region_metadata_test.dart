@@ -248,6 +248,7 @@ void main() {
     testWidgets('metadata that is not JSON fails with INVALID_ARGUMENT in '
         'native', (tester) async {
       // iOS crashed on it. The public functions encode the metadata first.
+      // With the FFI engine the platform checks it again, in Dart.
       if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
 
       final definition = OfflineRegionDefinition(
@@ -258,16 +259,25 @@ void main() {
         mapStyleUrl: 'https://example.invalid/style.json',
         minZoom: 0,
         maxZoom: 1,
-      ).toMap();
+      );
       final error = await expectPlatformError(
         tester,
-        MapLibreGlobalHostApi().downloadOfflineRegion(-1, definition, {
-          'n': double.nan,
-        }),
+        usesFfi
+            ? MapLibreGlobalPlatform.instance.downloadOfflineRegion(
+                definition,
+                metadata: {'n': double.nan},
+              )
+            : MapLibreGlobalHostApi().downloadOfflineRegion(
+                -1,
+                definition.toMap(),
+                {'n': double.nan},
+              ),
         'downloadOfflineRegion with NaN metadata in native',
         code: 'INVALID_ARGUMENT',
       );
-      expect(error.message, 'Metadata is not JSON serializable');
+      if (!usesFfi) {
+        expect(error.message, 'Metadata is not JSON serializable');
+      }
     });
 
     testWidgets('mergeOfflineRegions of a missing file fails with '
@@ -322,15 +332,20 @@ void main() {
           'downloadOfflineRegion with $reason',
           code: 'INVALID_REGION_DEFINITION',
         );
-        // Dart rejects these first. iOS checks them too.
-        if (defaultTargetPlatform == TargetPlatform.iOS) {
+        // Dart rejects these first. iOS checks them too, and so does the FFI
+        // engine's platform.
+        if (defaultTargetPlatform == TargetPlatform.iOS || usesFfi) {
           await expectPlatformError(
             tester,
-            MapLibreGlobalHostApi().downloadOfflineRegion(
-              -1,
-              definition.toMap(),
-              {},
-            ),
+            usesFfi
+                ? MapLibreGlobalPlatform.instance.downloadOfflineRegion(
+                    definition,
+                  )
+                : MapLibreGlobalHostApi().downloadOfflineRegion(
+                    -1,
+                    definition.toMap(),
+                    {},
+                  ),
             'downloadOfflineRegion with $reason in native',
             code: 'INVALID_REGION_DEFINITION',
           );

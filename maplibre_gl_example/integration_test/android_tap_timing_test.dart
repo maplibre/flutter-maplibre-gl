@@ -11,8 +11,8 @@
 // Run on an Android device or emulator:
 //   flutter test integration_test/android_tap_timing_test.dart -d <device>
 //
-// The assertions only run on Android; elsewhere the tests are no-ops so the
-// suite stays green everywhere.
+// The tests run on Android and with the FFI engine, where synthesized
+// pointers reach the map; elsewhere they are skipped.
 import 'dart:math' show Point;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -28,15 +28,12 @@ const _center = LatLng(0, 0);
 /// emulator to deliver the event and answer the feature query.
 const _beforeDoubleTapTimeout = Duration(milliseconds: 200);
 
-bool get _onAndroid => testPlatform == TestPlatform.android;
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
     'with double-tap zoom off, a tap on a feature is reported when the finger lifts',
     (tester) async {
-      if (!_onAndroid) return;
       final map = await _pumpMapWithCircle(
         tester,
         doubleClickZoomEnabled: false,
@@ -57,12 +54,12 @@ void main() {
       expect(map.featureTaps, [map.circleId]);
       expect(map.clicks, isEmpty, reason: 'a feature tap is not a map click');
     },
+    skip: !touchesReachMap,
   );
 
   testWidgets('with double-tap zoom off, a tap on the map is one click', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMapWithCircle(tester, doubleClickZoomEnabled: false);
 
     final finger = Finger(tester);
@@ -84,14 +81,13 @@ void main() {
       hasLength(1),
       reason: 'not reported again by the late confirmation',
     );
-  });
+  }, skip: !touchesReachMap);
 
   testWidgets(
     'with double-tap zoom on, a tap waits for the double-tap timeout, and is reported once',
     (
       tester,
     ) async {
-      if (!_onAndroid) return;
       final map = await _pumpMapWithCircle(
         tester,
         doubleClickZoomEnabled: true,
@@ -109,6 +105,7 @@ void main() {
       expect(map.featureTaps, [map.circleId]);
       expect(map.clicks, isEmpty);
     },
+    skip: !touchesReachMap,
   );
 }
 

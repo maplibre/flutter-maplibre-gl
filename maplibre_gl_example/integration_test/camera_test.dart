@@ -22,6 +22,7 @@
 // Run on web (chromedriver on :4444):
 //   flutter drive --driver=test_driver/integration_test.dart \
 //     --target=integration_test/camera_test.dart -d chrome
+import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 import 'dart:typed_data' show Uint8List;
@@ -1728,7 +1729,12 @@ void main() {
         east: 10,
         padding: 20,
       );
+      var done = 0;
+      // The calls are awaited below, which reports an error.
+      insets.whenComplete(() => done++).ignore();
+      bounds.whenComplete(() => done++).ignore();
       await pumpFor(tester, const Duration(milliseconds: 300));
+      expect(done, 0, reason: 'the calls wait for a size');
       size.value = const Size(_mapSize, _mapSize);
 
       await pumpUntil(tester, insets, 'updateContentInsets');

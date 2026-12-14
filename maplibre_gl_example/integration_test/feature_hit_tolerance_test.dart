@@ -10,10 +10,11 @@
 // Run on an Android device or emulator:
 //   flutter test integration_test/feature_hit_tolerance_test.dart -d <device>
 //
-// The assertions only run on Android. On iOS the map's gesture recognizers do
-// not see the pointers Flutter synthesizes, so the same lookup there
-// (MapLibreMapController.swift, firstFeatureOnLayers) is checked by hand. On
-// web the tests are no-ops: GL JS mouse events hit the exact point.
+// The tests run on Android and with the FFI engine, which handles gestures in
+// Dart. With the iOS SDK the map's gesture recognizers do not see the pointers
+// Flutter synthesizes, so the same lookup there (MapLibreMapController.swift,
+// firstFeatureOnLayers) is checked by hand. On web the tests are skipped: GL JS
+// mouse events hit the exact point.
 import 'dart:developer' show Timeline;
 import 'dart:math' show Point;
 
@@ -29,23 +30,20 @@ const _center = LatLng(0.15, 0.15);
 /// Small enough that a finger easily lands next to it.
 const _radius = 3.0;
 
-bool get _onAndroid => testPlatform == TestPlatform.android;
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('a tap 5 dp off a small feature taps it', (tester) async {
-    if (!_onAndroid) return;
     final map = await _pumpMap(tester);
     final circle = await map.addCircle(Offset.zero);
 
     await map.tap(const Offset(_radius + 5, 0));
 
     expect(map.featureTaps, [circle.id]);
-  });
+    expect(map.clicks, isEmpty);
+  }, skip: !touchesReachMap);
 
   testWidgets('a tap 11 dp off a small feature taps the map', (tester) async {
-    if (!_onAndroid) return;
     final map = await _pumpMap(tester);
     await map.addCircle(Offset.zero);
 
@@ -53,12 +51,11 @@ void main() {
 
     expect(map.featureTaps, isEmpty);
     expect(map.clicks, hasLength(1));
-  });
+  }, skip: !touchesReachMap);
 
   testWidgets('of two features in reach, the nearest one is tapped', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMap(tester);
     final near = await map.addCircle(const Offset(_radius + 4, 0));
     // Added last, so drawn on top: a lookup that took the top-most feature in
@@ -68,12 +65,12 @@ void main() {
     await map.tap(Offset.zero);
 
     expect(map.featureTaps, [near.id]);
-  });
+    expect(map.clicks, isEmpty);
+  }, skip: !touchesReachMap);
 
   testWidgets('a drag starting 5 dp off a small feature drags it', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMap(tester);
     final circle = await map.addCircle(Offset.zero, draggable: true);
 
@@ -89,11 +86,10 @@ void main() {
     expect(map.drags.first.type, DragEventType.start);
     expect(map.drags.last.type, DragEventType.end);
     expect(map.drags.map((d) => d.id).toSet(), {circle.id});
-  });
+  }, skip: !touchesReachMap);
 
   testWidgets('a closer feature that cannot be dragged does not hide one '
       'that can', (tester) async {
-    if (!_onAndroid) return;
     final map = await _pumpMap(tester);
     final draggable = await map.addCircle(
       const Offset(-_radius - 6, 0),
@@ -111,7 +107,7 @@ void main() {
 
     expect(map.drags, isNotEmpty);
     expect(map.drags.map((d) => d.id).toSet(), {draggable.id});
-  });
+  }, skip: !touchesReachMap);
 }
 
 /// One finger whose events carry real timestamps.

@@ -20,6 +20,8 @@ class TileServer {
 
   String get styleUrl => throw UnsupportedError('TileServer needs dart:io.');
 
+  String get tileUrl => throw UnsupportedError('TileServer needs dart:io.');
+
   Future<void> close() async {}
 }
 

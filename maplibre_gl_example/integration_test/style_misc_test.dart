@@ -34,6 +34,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 import 'support/map_harness.dart';
+import 'support/tile_server.dart'
+    if (dart.library.io) 'support/tile_server_io.dart';
 
 const _secondBackgroundId = 'second-background';
 const _secondSourceId = 'second-source';
@@ -625,7 +627,7 @@ void main() {
   testWidgets('setOffline works on Android and is unsupported elsewhere', (
     tester,
   ) async {
-    await pumpMap(tester);
+    final controller = await pumpMap(tester);
 
     if (testPlatform != TestPlatform.android) {
       // MapLibre iOS and maplibre-gl-js have no offline switch, so the call
@@ -633,9 +635,49 @@ void main() {
       expect(() => setOffline(true), throwsUnsupportedError);
       return;
     }
+    // Hand the network state back to the system for the tests that follow,
+    // even when this one fails.
+    addTearDown(() => setOffline(false));
+    final server = await TileServer.start(tileBytes: 256);
+    addTearDown(server.close);
+
     await pumpUntil(tester, setOffline(true), 'setOffline true');
-    // Hand the network state back to the system for the tests that follow.
+    // The server is new, so none of its tiles is in the cache.
+    await pumpUntil(
+      tester,
+      controller.addSource(
+        'tiles',
+        RasterSourceProperties(tiles: [server.tileUrl], tileSize: 256),
+      ),
+      'addSource',
+    );
+    await pumpUntil(
+      tester,
+      controller.addRasterLayer(
+        'tiles',
+        'tiles',
+        const RasterLayerProperties(),
+      ),
+      'addRasterLayer',
+    );
+    await pumpFor(tester, const Duration(seconds: 2));
+    expect(server.tileRequests, 0, reason: 'no request while offline');
+
     await pumpUntil(tester, setOffline(false), 'setOffline false');
+    // Tiles the map has not asked for yet, in case the ones it gave up on
+    // are not retried.
+    await pumpUntil(
+      tester,
+      controller.moveCamera(CameraUpdate.zoomTo(3)),
+      'moveCamera',
+    );
+    await pumpUntilTrue(
+      tester,
+      () => server.tileRequests > 0,
+      'tile requests once online',
+      timeout: const Duration(seconds: 20),
+      quiet: Duration.zero,
+    );
   });
 
   testWidgets(

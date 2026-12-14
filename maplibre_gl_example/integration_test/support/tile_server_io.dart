@@ -38,6 +38,9 @@ class TileServer {
 
   String get styleUrl => '$_origin/style';
 
+  /// The template of the tiles' url, for a raster source.
+  String get tileUrl => '$_origin/tiles/{z}/{x}/{y}';
+
   String get _origin => 'http://${_server.address.host}:${_server.port}';
 
   /// Starts a server on loopback whose tiles are each [tileBytes] long.

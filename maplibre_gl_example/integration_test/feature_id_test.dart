@@ -12,9 +12,9 @@
 //   flutter drive --driver=test_driver/integration_test.dart \
 //     --target=integration_test/feature_id_test.dart -d chrome
 //
-// Taps and drags are checked here on Android only: on iOS the map does not see
-// the pointers Flutter synthesizes, and on web they are in
-// feature_drag_web_test.dart, which needs package:web.
+// Taps and drags are checked here on Android and with the FFI engine: with the
+// iOS SDK the map does not see the pointers Flutter synthesizes, and on web
+// they are in feature_drag_web_test.dart, which needs package:web.
 import 'dart:convert';
 import 'dart:developer' show Timeline;
 import 'dart:math' show Point;
@@ -514,8 +514,7 @@ void main() {
     });
 
     // On web the tap is in feature_drag_web_test.dart.
-    testWidgets('in a tap, on Android', (tester) async {
-      if (testPlatform != TestPlatform.android) return;
+    testWidgets('in a tap', (tester) async {
       final taps = <String>[];
       final controller = await _pumpMapWithFeatures(tester, generateId: true);
       controller.onFeatureTapped.add(
@@ -538,20 +537,20 @@ void main() {
         expect(taps, ['${_generatedIds[key]}'], reason: 'tap on $key');
         taps.clear();
       }
-    });
+    }, skip: !touchesReachMap);
   });
 
   group('taps and drags report the id as text', () {
-    testWidgets('on Android', (tester) async {
-      if (testPlatform != TestPlatform.android) return;
+    testWidgets('where synthesized pointers reach the map', (tester) async {
       final taps = <String>[];
-      final drags = <String>{};
+      final drags = <(String, DragEventType)>[];
       final controller = await _pumpMapWithFeatures(tester);
       controller.onFeatureTapped.add(
         (point, latLng, id, layerId, annotation) => taps.add(id),
       );
       controller.onFeatureDrag.add(
-        (point, origin, current, delta, id, annotation, type) => drags.add(id),
+        (point, origin, current, delta, id, annotation, type) =>
+            drags.add((id, type)),
       );
       await _waitForAll(tester, controller);
       final rect = await _allFeaturesRect(tester, controller);
@@ -576,11 +575,20 @@ void main() {
           await finger.moveBy(const Offset(2, 0));
         }
         await finger.up();
-        await pumpUntilTrue(tester, () => drags.isNotEmpty, 'drag of $key');
-        expect(drags, {value.id.toString()}, reason: 'drag of $key');
+        await pumpUntilTrue(
+          tester,
+          () => drags.isNotEmpty && drags.last.$2 == DragEventType.end,
+          'drag of $key',
+        );
+        expect(drags.first.$2, DragEventType.start, reason: 'drag of $key');
+        expect(
+          drags.map((drag) => drag.$1).toSet(),
+          {value.id.toString()},
+          reason: 'drag of $key',
+        );
         drags.clear();
       }
-    });
+    }, skip: !touchesReachMap);
   });
 }
 

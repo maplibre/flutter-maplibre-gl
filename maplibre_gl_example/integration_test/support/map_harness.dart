@@ -20,12 +20,23 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 /// platform.
 enum TestPlatform { android, ios, web }
 
+/// macOS, Windows and Linux count as [TestPlatform.android]: they run only
+/// the FFI engine, which follows the Android contracts.
 TestPlatform get testPlatform {
   if (kIsWeb) return TestPlatform.web;
   return defaultTargetPlatform == TargetPlatform.iOS
       ? TestPlatform.ios
       : TestPlatform.android;
 }
+
+/// Whether the run uses the FFI engine (`--dart-define=FFI=true`).
+const bool usesFfi = bool.fromEnvironment('FFI');
+
+/// Whether the pointers a test synthesizes reach the map's gesture handling:
+/// the Android SDK gets them as MotionEvents, and the FFI engine handles
+/// gestures in Dart. The iOS SDK's recognizers and GL JS never see them.
+bool get touchesReachMap =>
+    !kIsWeb && (testPlatform == TestPlatform.android || usesFfi);
 
 /// Id of the single layer in [offlineStyle].
 const String backgroundLayerId = 'background';
@@ -210,18 +221,22 @@ Future<void> pumpFor(WidgetTester tester, Duration duration) async {
 
 /// Pumps frames until [done] holds, for a callback that a gesture brings in
 /// later: a tap first waits out the double tap timeout, then looks up the
-/// feature under it. Fails with [label] after [timeout].
+/// feature under it. Then keeps pumping for [quiet], so that a second or a
+/// late event shows up in what the test checks next. Fails with [label] after
+/// [timeout].
 Future<void> pumpUntilTrue(
   WidgetTester tester,
   bool Function() done,
   String label, {
   Duration timeout = const Duration(seconds: 5),
+  Duration quiet = const Duration(milliseconds: 300),
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (!done()) {
     if (DateTime.now().isAfter(deadline)) fail('Timed out waiting for $label');
     await tester.pump(const Duration(milliseconds: 50));
   }
+  await pumpFor(tester, quiet);
 }
 
 /// Polls [read] while pumping frames until [accept] holds, returning the last
