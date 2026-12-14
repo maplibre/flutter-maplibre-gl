@@ -224,7 +224,18 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           working-directory: maplibre_gl_example
-          script: flutter test integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }}
+          # The GitHub reporter shows little of a run that fails without a
+          # failed test, so a JSON report and the device log go up with it.
+          script: flutter test integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }} --file-reporter json:build/test-report.json || { adb logcat -d > build/logcat.txt; exit 1; }
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.backend }}-test-report
+          path: |
+            maplibre_gl_example/build/test-report.json
+            maplibre_gl_example/build/logcat.txt
+          if-no-files-found: ignore
 
   build-android:
     name: "Build Android apk"
