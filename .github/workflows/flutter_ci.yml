@@ -202,10 +202,8 @@ jobs:
           exit $status
 
   # Android and iOS run the suite on both backends: the default SDK one and
-  # the experimental FFI one (maplibre_gl_native, --dart-define=FFI=true).
-  # While the FFI backend is experimental, its leg must not block the merge:
-  # its test step may fail, which only leaves a warning, and stops after an
-  # hour, so a hang cannot hold up "CI result".
+  # the FFI one (maplibre_gl_native, --dart-define=FFI=true). Both block the
+  # merge. The FFI leg stops after an hour, so a hang fails fast.
   integration-android:
     name: "Integration tests (Android emulator, ${{ matrix.backend }})"
     needs: changes
@@ -236,7 +234,6 @@ jobs:
           run-bootstrap: true
       - name: Run integration tests
         id: tests
-        continue-on-error: ${{ matrix.backend == 'ffi' }}
         timeout-minutes: ${{ matrix.backend == 'ffi' && 60 || 360 }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -247,9 +244,6 @@ jobs:
           disable-animations: true
           working-directory: maplibre_gl_example
           script: flutter test integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }}
-      - name: Report FFI failures
-        if: matrix.backend == 'ffi' && steps.tests.outcome != 'success'
-        run: echo "::warning::Integration tests failed on the experimental FFI backend (not blocking)."
 
   build-android:
     name: "Build Android apk"
@@ -370,13 +364,9 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Run integration tests
         id: tests
-        continue-on-error: ${{ matrix.backend == 'ffi' }}
         timeout-minutes: ${{ matrix.backend == 'ffi' && 60 || 360 }}
         working-directory: maplibre_gl_example
         run: flutter test integration_test/all_tests.dart -d ${{ steps.simulator.outputs.udid }} --dart-define=FFI=${{ matrix.backend == 'ffi' }}
-      - name: Report FFI failures
-        if: matrix.backend == 'ffi' && steps.tests.outcome != 'success'
-        run: echo "::warning::Integration tests failed on the experimental FFI backend (not blocking)."
 
   # macOS has only the FFI engine. The build must pass; the integration
   # tests report without blocking, as on the other platforms' FFI jobs.
