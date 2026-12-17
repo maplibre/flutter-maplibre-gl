@@ -605,12 +605,11 @@ void main() {
     });
   });
 
-  testWidgets('setLayerProperties on a layer of the style resets what it '
-      'leaves null', (tester) async {
+  testWidgets('setLayerProperties on a layer of the style keeps what it '
+      'leaves null, and resetToDefault resets it', (tester) async {
     final controller = await pumpMap(tester, styleString: _styleWithSource());
 
-    // Sends every circle property, so the style's circle-radius goes back to
-    // its default and reads as never set.
+    // The style's circle-radius is not sent, so it stays.
     await pumpUntil(
       tester,
       controller.setLayerProperties(
@@ -624,7 +623,24 @@ void main() {
       controller.getLayerProperties('styled-circles'),
       'getLayerProperties',
     );
-    expect(properties!['paint'], {'circle-blur': 0.5});
+    expect(properties!['paint'], {'circle-radius': 5, 'circle-blur': 0.5});
+
+    // resetToDefault sends circle-radius back to its default, so it reads as
+    // never set.
+    await pumpUntil(
+      tester,
+      controller.setLayerProperties(
+        'styled-circles',
+        const CircleLayerProperties(circleRadius: resetToDefault),
+      ),
+      'setLayerProperties with resetToDefault',
+    );
+    final reset = await pumpUntil(
+      tester,
+      controller.getLayerProperties('styled-circles'),
+      'getLayerProperties after resetToDefault',
+    );
+    expect(reset!['paint'], {'circle-blur': 0.5});
   });
 
   testWidgets('a filter reads back as it was written, legacy or expression, '
