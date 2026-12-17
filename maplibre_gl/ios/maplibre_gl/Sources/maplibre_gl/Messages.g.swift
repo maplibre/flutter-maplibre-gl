@@ -373,6 +373,54 @@ struct PgLatLng: Hashable, CustomStringConvertible {
   }
 }
 
+/// The pixels of the map view as it is: [width] by [height] physical pixels,
+/// RGBA, four bytes each, rows top to bottom.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PgViewPixels: Hashable, CustomStringConvertible {
+  var pixels: FlutterStandardTypedData
+  var width: Int64
+  var height: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PgViewPixels? {
+    let pixels = pigeonVar_list[0] as! FlutterStandardTypedData
+    let width = pigeonVar_list[1] as! Int64
+    let height = pigeonVar_list[2] as! Int64
+
+    return PgViewPixels(
+      pixels: pixels,
+      width: width,
+      height: height
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      pixels,
+      width,
+      height,
+    ]
+  }
+  static func == (lhs: PgViewPixels, rhs: PgViewPixels) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.pixels, rhs.pixels) && MessagesPigeonInternal.deepEquals(lhs.width, rhs.width) && MessagesPigeonInternal.deepEquals(lhs.height, rhs.height)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PgViewPixels")
+    MessagesPigeonInternal.deepHash(value: pixels, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: width, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: height, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PgViewPixels(pixels: \(String(describing: pixels)), width: \(String(describing: width)), height: \(String(describing: height)))"
+  }
+}
+
 /// A rectangle of latitudes and longitudes, given by two of its corners.
 ///
 /// Generated class from Pigeon that represents data sent in messages.
@@ -1935,58 +1983,60 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
     case 138:
       return PgLatLng.fromList(self.readValue() as! [Any?])
     case 139:
-      return PgLatLngBounds.fromList(self.readValue() as! [Any?])
+      return PgViewPixels.fromList(self.readValue() as! [Any?])
     case 140:
-      return PgLatLngQuad.fromList(self.readValue() as! [Any?])
+      return PgLatLngBounds.fromList(self.readValue() as! [Any?])
     case 141:
-      return PgScreenPoint.fromList(self.readValue() as! [Any?])
+      return PgLatLngQuad.fromList(self.readValue() as! [Any?])
     case 142:
-      return PgEdgeInsets.fromList(self.readValue() as! [Any?])
+      return PgScreenPoint.fromList(self.readValue() as! [Any?])
     case 143:
-      return PgCameraPosition.fromList(self.readValue() as! [Any?])
+      return PgEdgeInsets.fromList(self.readValue() as! [Any?])
     case 144:
-      return PgCameraUpdateNewCameraPosition.fromList(self.readValue() as! [Any?])
+      return PgCameraPosition.fromList(self.readValue() as! [Any?])
     case 145:
-      return PgCameraUpdateNewLatLng.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewCameraPosition.fromList(self.readValue() as! [Any?])
     case 146:
-      return PgCameraUpdateNewLatLngBounds.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewLatLng.fromList(self.readValue() as! [Any?])
     case 147:
-      return PgCameraUpdateNewLatLngZoom.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewLatLngBounds.fromList(self.readValue() as! [Any?])
     case 148:
-      return PgCameraUpdateScrollBy.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateNewLatLngZoom.fromList(self.readValue() as! [Any?])
     case 149:
-      return PgCameraUpdateZoomBy.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateScrollBy.fromList(self.readValue() as! [Any?])
     case 150:
-      return PgCameraUpdateZoomIn.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomBy.fromList(self.readValue() as! [Any?])
     case 151:
-      return PgCameraUpdateZoomOut.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomIn.fromList(self.readValue() as! [Any?])
     case 152:
-      return PgCameraUpdateZoomTo.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomOut.fromList(self.readValue() as! [Any?])
     case 153:
-      return PgCameraUpdateBearingTo.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateZoomTo.fromList(self.readValue() as! [Any?])
     case 154:
-      return PgCameraUpdateTiltTo.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateBearingTo.fromList(self.readValue() as! [Any?])
     case 155:
-      return PgCameraTargetBounds.fromList(self.readValue() as! [Any?])
+      return PgCameraUpdateTiltTo.fromList(self.readValue() as! [Any?])
     case 156:
-      return PgMinMaxZoomPreference.fromList(self.readValue() as! [Any?])
+      return PgCameraTargetBounds.fromList(self.readValue() as! [Any?])
     case 157:
-      return PgMyLocationStyle.fromList(self.readValue() as! [Any?])
+      return PgMinMaxZoomPreference.fromList(self.readValue() as! [Any?])
     case 158:
-      return PgLocationEngineProperties.fromList(self.readValue() as! [Any?])
+      return PgMyLocationStyle.fromList(self.readValue() as! [Any?])
     case 159:
-      return PgMapOptions.fromList(self.readValue() as! [Any?])
+      return PgLocationEngineProperties.fromList(self.readValue() as! [Any?])
     case 160:
-      return PgCreationParams.fromList(self.readValue() as! [Any?])
+      return PgMapOptions.fromList(self.readValue() as! [Any?])
     case 161:
-      return PgManualLocationUpdate.fromList(self.readValue() as! [Any?])
+      return PgCreationParams.fromList(self.readValue() as! [Any?])
     case 162:
-      return PgUserHeading.fromList(self.readValue() as! [Any?])
+      return PgManualLocationUpdate.fromList(self.readValue() as! [Any?])
     case 163:
-      return PgUserLocation.fromList(self.readValue() as! [Any?])
+      return PgUserHeading.fromList(self.readValue() as! [Any?])
     case 164:
-      return PgFeatureTap.fromList(self.readValue() as! [Any?])
+      return PgUserLocation.fromList(self.readValue() as! [Any?])
     case 165:
+      return PgFeatureTap.fromList(self.readValue() as! [Any?])
+    case 166:
       return PgFeatureDrag.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -2026,86 +2076,89 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PgLatLng {
       super.writeByte(138)
       super.writeValue(value.toList())
-    } else if let value = value as? PgLatLngBounds {
+    } else if let value = value as? PgViewPixels {
       super.writeByte(139)
       super.writeValue(value.toList())
-    } else if let value = value as? PgLatLngQuad {
+    } else if let value = value as? PgLatLngBounds {
       super.writeByte(140)
       super.writeValue(value.toList())
-    } else if let value = value as? PgScreenPoint {
+    } else if let value = value as? PgLatLngQuad {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PgEdgeInsets {
+    } else if let value = value as? PgScreenPoint {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraPosition {
+    } else if let value = value as? PgEdgeInsets {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewCameraPosition {
+    } else if let value = value as? PgCameraPosition {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewLatLng {
+    } else if let value = value as? PgCameraUpdateNewCameraPosition {
       super.writeByte(145)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewLatLngBounds {
+    } else if let value = value as? PgCameraUpdateNewLatLng {
       super.writeByte(146)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateNewLatLngZoom {
+    } else if let value = value as? PgCameraUpdateNewLatLngBounds {
       super.writeByte(147)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateScrollBy {
+    } else if let value = value as? PgCameraUpdateNewLatLngZoom {
       super.writeByte(148)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomBy {
+    } else if let value = value as? PgCameraUpdateScrollBy {
       super.writeByte(149)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomIn {
+    } else if let value = value as? PgCameraUpdateZoomBy {
       super.writeByte(150)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomOut {
+    } else if let value = value as? PgCameraUpdateZoomIn {
       super.writeByte(151)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateZoomTo {
+    } else if let value = value as? PgCameraUpdateZoomOut {
       super.writeByte(152)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateBearingTo {
+    } else if let value = value as? PgCameraUpdateZoomTo {
       super.writeByte(153)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraUpdateTiltTo {
+    } else if let value = value as? PgCameraUpdateBearingTo {
       super.writeByte(154)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCameraTargetBounds {
+    } else if let value = value as? PgCameraUpdateTiltTo {
       super.writeByte(155)
       super.writeValue(value.toList())
-    } else if let value = value as? PgMinMaxZoomPreference {
+    } else if let value = value as? PgCameraTargetBounds {
       super.writeByte(156)
       super.writeValue(value.toList())
-    } else if let value = value as? PgMyLocationStyle {
+    } else if let value = value as? PgMinMaxZoomPreference {
       super.writeByte(157)
       super.writeValue(value.toList())
-    } else if let value = value as? PgLocationEngineProperties {
+    } else if let value = value as? PgMyLocationStyle {
       super.writeByte(158)
       super.writeValue(value.toList())
-    } else if let value = value as? PgMapOptions {
+    } else if let value = value as? PgLocationEngineProperties {
       super.writeByte(159)
       super.writeValue(value.toList())
-    } else if let value = value as? PgCreationParams {
+    } else if let value = value as? PgMapOptions {
       super.writeByte(160)
       super.writeValue(value.toList())
-    } else if let value = value as? PgManualLocationUpdate {
+    } else if let value = value as? PgCreationParams {
       super.writeByte(161)
       super.writeValue(value.toList())
-    } else if let value = value as? PgUserHeading {
+    } else if let value = value as? PgManualLocationUpdate {
       super.writeByte(162)
       super.writeValue(value.toList())
-    } else if let value = value as? PgUserLocation {
+    } else if let value = value as? PgUserHeading {
       super.writeByte(163)
       super.writeValue(value.toList())
-    } else if let value = value as? PgFeatureTap {
+    } else if let value = value as? PgUserLocation {
       super.writeByte(164)
       super.writeValue(value.toList())
-    } else if let value = value as? PgFeatureDrag {
+    } else if let value = value as? PgFeatureTap {
       super.writeByte(165)
+      super.writeValue(value.toList())
+    } else if let value = value as? PgFeatureDrag {
+      super.writeByte(166)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -2732,6 +2785,12 @@ protocol MapLibreMapHostApi {
   /// Answers with a PNG of the map, [width] by [height] logical pixels, or
   /// the size of the map view for what is null.
   func mapTakeSnapshot(width: Int64?, height: Int64?, completion: @escaping (Result<FlutterStandardTypedData?, Error>) -> Void)
+  /// Answers with the pixels the map view shows right now, read back from
+  /// the live view rather than rendered again: `MapLibreMap.snapshot` on
+  /// Android, the view hierarchy drawn into a bitmap on iOS. A freeze-frame
+  /// to paint in the map's place while something covers it. Web answers
+  /// with an error.
+  func mapReadViewPixels(completion: @escaping (Result<PgViewPixels?, Error>) -> Void)
   /// Answers with the ids of the layers of the style, in the order of the
   /// style.
   func styleGetLayerIds(completion: @escaping (Result<[String], Error>) -> Void)
@@ -4278,6 +4337,26 @@ class MapLibreMapHostApiSetup {
       }
     } else {
       mapTakeSnapshotChannel.setMessageHandler(nil)
+    }
+    /// Answers with the pixels the map view shows right now, read back from
+    /// the live view rather than rendered again: `MapLibreMap.snapshot` on
+    /// Android, the view hierarchy drawn into a bitmap on iOS. A freeze-frame
+    /// to paint in the map's place while something covers it. Web answers
+    /// with an error.
+    let mapReadViewPixelsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.maplibre_gl.MapLibreMapHostApi.mapReadViewPixels\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      mapReadViewPixelsChannel.setMessageHandler { _, reply in
+        api.mapReadViewPixels { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      mapReadViewPixelsChannel.setMessageHandler(nil)
     }
     /// Answers with the ids of the layers of the style, in the order of the
     /// style.

@@ -2910,6 +2910,13 @@ class MapLibreMapController extends ChangeNotifier {
     return _maplibrePlatform.waitUntilMapTilesAreLoaded();
   }
 
+  /// The pixels the map view shows right now, read back from the live view
+  /// in tens of milliseconds: `MapLibreMap.snapshot` on Android, the view
+  /// hierarchy drawn into a bitmap (`drawHierarchy`) on iOS. Unlike
+  /// [takeSnapshot] nothing is rendered again, so the picture is exactly what
+  /// is on screen, at the screen's pixel size, as raw RGBA.
+  Future<ViewPixels> readViewPixels() => _maplibrePlatform.readViewPixels();
+
   /// Takes a screenshot of the current map view as PNG bytes.
   ///
   /// Returns a [Uint8List] containing the PNG image data of the snapshot.

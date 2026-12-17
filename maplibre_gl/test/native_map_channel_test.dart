@@ -746,6 +746,7 @@ void main() {
       'layerSetZoomRange',
       'layerGetVisibility',
       'mapTakeSnapshot',
+      'mapReadViewPixels',
       'styleGetLayerIds',
       'styleGetSourceIds',
       'styleGetLayerProperties',

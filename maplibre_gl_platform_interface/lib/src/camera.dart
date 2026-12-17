@@ -190,3 +190,18 @@ enum CameraMoveReason {
   /// tracking.
   programmatic,
 }
+
+/// The pixels of the map view as it is: [width] by [height] physical pixels,
+/// RGBA, four bytes each, rows top to bottom. Decode with
+/// `ui.decodeImageFromPixels(pixels, width, height, ui.PixelFormat.rgba8888, ...)`.
+class ViewPixels {
+  const ViewPixels({
+    required this.pixels,
+    required this.width,
+    required this.height,
+  });
+
+  final Uint8List pixels;
+  final int width;
+  final int height;
+}

@@ -185,6 +185,10 @@ final class MapHostApi: MapLibreMapHostApi {
         run(voidResult(completion)) { $0.mapClearAmbientCache(result: $1) }
     }
 
+    func mapReadViewPixels(completion: @escaping (Result<PgViewPixels?, Error>) -> Void) {
+        run(pigeonResult(completion) { $0 as? PgViewPixels }) { $0.mapReadViewPixels(result: $1) }
+    }
+
     func mapTakeSnapshot(
         width: Int64?,
         height: Int64?,

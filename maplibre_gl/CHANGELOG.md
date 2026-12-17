@@ -1,3 +1,8 @@
+## Unreleased
+
+### Added
+* **Android, iOS**: `readViewPixels` answers with the pixels the map view shows right now, read back from the live view in tens of milliseconds, where `takeSnapshot` renders the map again offscreen and takes hundreds. Used for example to get a freeze-frame to paint in the map's place while something covers it, or any picture that must be exactly what is on screen. Web answers with an error.
+
 ## [0.28.1](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.0...v0.28.1)
 
 ### Fixed

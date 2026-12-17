@@ -112,7 +112,8 @@ export 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.da
         UserHeading,
         UserLocation,
         VectorSourceProperties,
-        VideoSourceProperties;
+        VideoSourceProperties,
+        ViewPixels;
 
 part 'src/controller.dart';
 
