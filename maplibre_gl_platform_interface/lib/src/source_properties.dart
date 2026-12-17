@@ -8,12 +8,6 @@ abstract class SourceProperties {
 }
 
 class VectorSourceProperties implements SourceProperties {
-  /// A URL to a TileJSON resource. Supported protocols are `http:` and
-  /// `https:`.
-  ///
-  /// Type: string
-  final String? url;
-
   /// An array of one or more tile source URLs, as in the TileJSON spec.
   /// These tokens in a URL are replaced for each tile:
   ///
@@ -63,6 +57,21 @@ class VectorSourceProperties implements SourceProperties {
   ///   "tms"
   ///      OSGeo spec scheme.
   final String? scheme;
+
+  /// Experimental. Whether the tileset is sparse (leaves tiles out). When
+  /// `true`, a tile the server answers with a 404 (Not Found) is drawn from
+  /// the nearest ancestor tile that exists, up to 10 zoom levels up and no
+  /// lower than `minzoom`, sliced. When no ancestor in reach exists, the
+  /// tile is empty. When `false`, a tile the server answers with a 404 is
+  /// empty. Either way, a response without content, such as a 204 (No
+  /// Content), is a tile that exists and has nothing in it.
+  ///
+  /// Type: boolean
+  ///   default: false
+  ///
+  /// Sdk Support:
+  ///   basic functionality with js (not on android, ios)
+  final bool? sparse;
 
   /// Minimum zoom level for which tiles are available, as in the TileJSON
   /// spec.
@@ -117,10 +126,10 @@ class VectorSourceProperties implements SourceProperties {
   final String? encoding;
 
   const VectorSourceProperties({
-    this.url,
     this.tiles,
     this.bounds = const [-180, -85.051129, 180, 85.051129],
     this.scheme = "xyz",
+    this.sparse = false,
     this.minzoom = 0,
     this.maxzoom = 22,
     this.attribution,
@@ -130,10 +139,10 @@ class VectorSourceProperties implements SourceProperties {
   });
 
   VectorSourceProperties copyWith({
-    String? url,
     List<String>? tiles,
     List<double>? bounds,
     String? scheme,
+    bool? sparse,
     double? minzoom,
     double? maxzoom,
     String? attribution,
@@ -142,10 +151,10 @@ class VectorSourceProperties implements SourceProperties {
     String? encoding,
   }) {
     return VectorSourceProperties(
-      url: url ?? this.url,
       tiles: tiles ?? this.tiles,
       bounds: bounds ?? this.bounds,
       scheme: scheme ?? this.scheme,
+      sparse: sparse ?? this.sparse,
       minzoom: minzoom ?? this.minzoom,
       maxzoom: maxzoom ?? this.maxzoom,
       attribution: attribution ?? this.attribution,
@@ -166,10 +175,10 @@ class VectorSourceProperties implements SourceProperties {
     }
 
     json["type"] = "vector";
-    addIfPresent('url', url);
     addIfPresent('tiles', tiles);
     addIfPresent('bounds', bounds);
     addIfPresent('scheme', scheme);
+    addIfPresent('sparse', sparse);
     addIfPresent('minzoom', minzoom);
     addIfPresent('maxzoom', maxzoom);
     addIfPresent('attribution', attribution);
@@ -181,10 +190,10 @@ class VectorSourceProperties implements SourceProperties {
 
   factory VectorSourceProperties.fromJson(Map<String, dynamic> json) {
     return VectorSourceProperties(
-      url: json['url'],
       tiles: json['tiles'],
       bounds: json['bounds'],
       scheme: json['scheme'],
+      sparse: json['sparse'],
       minzoom: json['minzoom'],
       maxzoom: json['maxzoom'],
       attribution: json['attribution'],
@@ -196,12 +205,6 @@ class VectorSourceProperties implements SourceProperties {
 }
 
 class RasterSourceProperties implements SourceProperties {
-  /// A URL to a TileJSON resource. Supported protocols are `http:` and
-  /// `https:`.
-  ///
-  /// Type: string
-  final String? url;
-
   /// An array of one or more tile source URLs, as in the TileJSON spec.
   /// These tokens in a URL are replaced for each tile:
   ///
@@ -289,7 +292,6 @@ class RasterSourceProperties implements SourceProperties {
   final bool? volatile;
 
   const RasterSourceProperties({
-    this.url,
     this.tiles,
     this.bounds = const [-180, -85.051129, 180, 85.051129],
     this.minzoom = 0,
@@ -301,7 +303,6 @@ class RasterSourceProperties implements SourceProperties {
   });
 
   RasterSourceProperties copyWith({
-    String? url,
     List<String>? tiles,
     List<double>? bounds,
     double? minzoom,
@@ -312,7 +313,6 @@ class RasterSourceProperties implements SourceProperties {
     bool? volatile,
   }) {
     return RasterSourceProperties(
-      url: url ?? this.url,
       tiles: tiles ?? this.tiles,
       bounds: bounds ?? this.bounds,
       minzoom: minzoom ?? this.minzoom,
@@ -335,7 +335,6 @@ class RasterSourceProperties implements SourceProperties {
     }
 
     json["type"] = "raster";
-    addIfPresent('url', url);
     addIfPresent('tiles', tiles);
     addIfPresent('bounds', bounds);
     addIfPresent('minzoom', minzoom);
@@ -349,7 +348,6 @@ class RasterSourceProperties implements SourceProperties {
 
   factory RasterSourceProperties.fromJson(Map<String, dynamic> json) {
     return RasterSourceProperties(
-      url: json['url'],
       tiles: json['tiles'],
       bounds: json['bounds'],
       minzoom: json['minzoom'],
@@ -363,12 +361,6 @@ class RasterSourceProperties implements SourceProperties {
 }
 
 class RasterDemSourceProperties implements SourceProperties {
-  /// A URL to a TileJSON resource. Supported protocols are `http:` and
-  /// `https:`.
-  ///
-  /// Type: string
-  final String? url;
-
   /// An array of one or more tile source URLs, as in the TileJSON spec.
   /// These tokens in a URL are replaced for each tile:
   ///
@@ -501,7 +493,6 @@ class RasterDemSourceProperties implements SourceProperties {
   final bool? volatile;
 
   const RasterDemSourceProperties({
-    this.url,
     this.tiles,
     this.bounds = const [-180, -85.051129, 180, 85.051129],
     this.minzoom = 0,
@@ -517,7 +508,6 @@ class RasterDemSourceProperties implements SourceProperties {
   });
 
   RasterDemSourceProperties copyWith({
-    String? url,
     List<String>? tiles,
     List<double>? bounds,
     double? minzoom,
@@ -532,7 +522,6 @@ class RasterDemSourceProperties implements SourceProperties {
     bool? volatile,
   }) {
     return RasterDemSourceProperties(
-      url: url ?? this.url,
       tiles: tiles ?? this.tiles,
       bounds: bounds ?? this.bounds,
       minzoom: minzoom ?? this.minzoom,
@@ -559,7 +548,6 @@ class RasterDemSourceProperties implements SourceProperties {
     }
 
     json["type"] = "raster-dem";
-    addIfPresent('url', url);
     addIfPresent('tiles', tiles);
     addIfPresent('bounds', bounds);
     addIfPresent('minzoom', minzoom);
@@ -577,7 +565,6 @@ class RasterDemSourceProperties implements SourceProperties {
 
   factory RasterDemSourceProperties.fromJson(Map<String, dynamic> json) {
     return RasterDemSourceProperties(
-      url: json['url'],
       tiles: json['tiles'],
       bounds: json['bounds'],
       minzoom: json['minzoom'],

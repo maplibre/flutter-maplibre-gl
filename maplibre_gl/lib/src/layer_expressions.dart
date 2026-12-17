@@ -38,7 +38,7 @@ class Expressions {
   /// array.
   ///
   /// Sdk Support:
-  ///   basic functionality with js (not on android, ios)
+  ///   basic functionality with js, android, ios
   static const semiliteral = "semiliteral";
 
   /// Asserts that the input is an array (optionally with a specific item
@@ -59,8 +59,8 @@ class Expressions {
   /// Determines whether an item exists in an array or a substring exists in
   /// a string.
   ///
-  /// - [Measure
-  /// distances](https://maplibre.org/maplibre-gl-js/docs/examples/measure-distances/)
+  /// - [Select features with boxZoomEnd
+  /// callback](https://maplibre.org/maplibre-gl-js/docs/examples/select-features-with-boxzoomend-callback/)
   ///
   /// Sdk Support:
   ///   basic functionality with js, android, ios
@@ -169,7 +169,7 @@ class Expressions {
   /// interpolation is performed in the Hue-Chroma-Luminance color space.
   ///
   /// Sdk Support:
-  ///   basic functionality with js (not on ios, android)
+  ///   basic functionality with js, ios, android
   static const interpolateHcl = "interpolate-hcl";
 
   /// Produces continuous, smooth results by interpolating between pairs of
@@ -179,8 +179,35 @@ class Expressions {
   /// interpolation is performed in the CIELAB color space.
   ///
   /// Sdk Support:
-  ///   basic functionality with js (not on ios, android)
+  ///   basic functionality with js, ios, android
   static const interpolateLab = "interpolate-lab";
+
+  /// Produces continuous, smooth results by interpolating between pairs of
+  /// input and output values ("stops"). Works like
+  /// [`interpolate`](https://maplibre.org/maplibre-style-spec/expressions/#interpolate),
+  /// but the output type must be `color` or `array<color>`, and the
+  /// interpolation is performed in the OKLCH color space as [CSS Color
+  /// 4](https://www.w3.org/TR/css-color-4/#interpolation) does it: hue
+  /// takes the shorter way around, a gray stop takes the other stop's hue,
+  /// and lightness and chroma are premultiplied by alpha. A result outside
+  /// sRGB is clipped like an `oklch()` color.
+  ///
+  /// Sdk Support:
+  ///   basic functionality with js (not on android, ios)
+  static const interpolateOklch = "interpolate-oklch";
+
+  /// Produces continuous, smooth results by interpolating between pairs of
+  /// input and output values ("stops"). Works like
+  /// [`interpolate`](https://maplibre.org/maplibre-style-spec/expressions/#interpolate),
+  /// but the output type must be `color` or `array<color>`, and the
+  /// interpolation is performed in the OKLAB color space as [CSS Color
+  /// 4](https://www.w3.org/TR/css-color-4/#interpolation) does it:
+  /// lightness, a and b are premultiplied by alpha. A result outside sRGB
+  /// is clipped like an `oklab()` color.
+  ///
+  /// Sdk Support:
+  ///   basic functionality with js (not on android, ios)
+  static const interpolateOklab = "interpolate-oklab";
 
   /// Returns the mathematical constant ln(2).
   ///
@@ -462,6 +489,34 @@ class Expressions {
   /// Sdk Support:
   ///   basic functionality with js, android, ios
   static const zoom = "zoom";
+
+  /// Returns the current pitch of the map in degrees. It can be used only
+  /// in the filter of a symbol layer, where it is evaluated each time
+  /// symbols are placed.
+  ///
+  /// Sdk Support:
+  ///   basic functionality with js (not on android, ios)
+  static const pitch = "pitch";
+
+  /// Returns the current bearing of the map in degrees. It can be used only
+  /// in the filter of a symbol layer, where it is evaluated each time
+  /// symbols are placed.
+  ///
+  /// Sdk Support:
+  ///   basic functionality with js (not on android, ios)
+  static const bearing = "bearing";
+
+  /// Returns how far the symbol is from the camera, measured along the
+  /// camera's view and relative to the center of the map: `1` at the center
+  /// and everywhere on a map without pitch, `2` twice as far as the center
+  /// and `0.5` half as far. Use it to hide symbols that are too far from
+  /// the camera, such as those near the horizon of a pitched map, or too
+  /// close to it. It can be used only in the filter of a symbol layer,
+  /// where it is evaluated each time symbols are placed.
+  ///
+  /// Sdk Support:
+  ///   basic functionality on no platform yet
+  static const distanceFromCamera = "distance-from-camera";
 
   /// Gets the kernel density estimation of a pixel in a heatmap layer,
   /// which is a relative measure of how many data points are crowded around
