@@ -28,6 +28,7 @@ import 'feature_hit_tolerance_test.dart' as feature_hit_tolerance;
 import 'geojson_query_test.dart' as geojson_query;
 import 'haptic_feedback_test.dart' as haptic_feedback;
 import 'http_requests_test.dart' as http_requests;
+import 'map_gestures_test.dart' as map_gestures;
 import 'map_lifecycle_test.dart' as map_lifecycle;
 import 'my_location_style_test.dart' as my_location_style;
 import 'offline_region_metadata_test.dart' as offline_region_metadata;
@@ -56,6 +57,7 @@ void main() {
   geojson_query.main();
   haptic_feedback.main();
   http_requests.main();
+  map_gestures.main();
   map_lifecycle.main();
   my_location_style.main();
   offline_region_metadata.main();

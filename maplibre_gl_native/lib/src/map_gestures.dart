@@ -210,6 +210,13 @@ class _MapGesturesState extends State<MapGestures> {
     widget.onGestureStart?.call();
   }
 
+  /// [radians] as the same turn between -pi and pi. Flutter reports a
+  /// rotation as the difference of two angles that each lie in that range,
+  /// so two fingers side by side, whose line points at about pi, read a
+  /// slight twist as almost a whole turn.
+  static double _angle(double radians) =>
+      math.atan2(math.sin(radians), math.cos(radians));
+
   static ScreenPoint _point(Offset offset) =>
       ScreenPoint(x: offset.dx, y: offset.dy);
 
@@ -276,7 +283,7 @@ class _MapGesturesState extends State<MapGestures> {
     if (twoFingers && _mode == _TwoFingerMode.undecided) {
       _twoFingerTravel += details.focalPointDelta;
       final pinched = (details.scale - 1).abs() > 0.05;
-      final twisted = details.rotation.abs() > 0.1;
+      final twisted = _angle(details.rotation).abs() > 0.1;
       if (pinched || twisted) {
         _mode = _TwoFingerMode.transform;
       } else if (_twoFingerTravel.distance > 16) {
@@ -304,7 +311,7 @@ class _MapGesturesState extends State<MapGestures> {
     // Twisting the fingers clockwise turns the map with them, which turns
     // the camera's bearing the other way.
     final bearing = twoFingers && flags.rotate
-        ? -(details.rotation - _lastRotation) * 180 / math.pi
+        ? -_angle(details.rotation - _lastRotation) * 180 / math.pi
         : 0.0;
     _lastScale = details.scale;
     _lastRotation = details.rotation;
