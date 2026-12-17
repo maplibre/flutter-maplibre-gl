@@ -13,6 +13,8 @@
 // not included: it imports package:web, which does not compile for Android
 // or iOS, so CI runs it on its own on web. ambient_cache_size_test.dart runs
 // first, so its database reset happens before any other map uses the store.
+import 'package:maplibre_gl_native/maplibre_gl_native.dart';
+
 import 'add_image_size_test.dart' as add_image_size;
 import 'ambient_cache_size_test.dart' as ambient_cache_size;
 import 'android_feature_drag_test.dart' as android_feature_drag;
@@ -25,6 +27,7 @@ import 'feature_id_test.dart' as feature_id;
 import 'feature_hit_tolerance_test.dart' as feature_hit_tolerance;
 import 'geojson_query_test.dart' as geojson_query;
 import 'haptic_feedback_test.dart' as haptic_feedback;
+import 'http_requests_test.dart' as http_requests;
 import 'map_lifecycle_test.dart' as map_lifecycle;
 import 'my_location_style_test.dart' as my_location_style;
 import 'offline_region_metadata_test.dart' as offline_region_metadata;
@@ -37,6 +40,9 @@ import 'style_misc_test.dart' as style_misc;
 import 'web_feature_state_test.dart' as web_feature_state;
 
 void main() {
+  // `--dart-define=FFI=true` runs the suite on the experimental FFI engine;
+  // the CI runs it both ways. It does nothing on web.
+  if (const bool.fromEnvironment('FFI')) MapLibreGlNative.use();
   ambient_cache_size.main();
   add_image_size.main();
   android_feature_drag.main();
@@ -49,6 +55,7 @@ void main() {
   feature_hit_tolerance.main();
   geojson_query.main();
   haptic_feedback.main();
+  http_requests.main();
   map_lifecycle.main();
   my_location_style.main();
   offline_region_metadata.main();

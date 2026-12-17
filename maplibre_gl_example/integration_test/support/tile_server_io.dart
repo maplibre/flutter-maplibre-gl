@@ -23,6 +23,9 @@ class TileServer {
   /// Tile requests received, answered or held.
   int tileRequests = 0;
 
+  /// The headers of each tile request received, by lowercase name.
+  final List<Map<String, String>> tileHeaders = [];
+
   /// Open while tiles are answered; [holdTiles] closes it.
   Completer<void>? _tileGate;
 
@@ -37,6 +40,9 @@ class TileServer {
   }
 
   String get styleUrl => '$_origin/style';
+
+  /// The template of the tiles' url, for a raster source.
+  String get tileUrl => '$_origin/tiles/{z}/{x}/{y}';
 
   String get _origin => 'http://${_server.address.host}:${_server.port}';
 
@@ -72,6 +78,11 @@ class TileServer {
       response.write(jsonEncode(style));
     } else if (request.uri.path.startsWith('/tiles/')) {
       tileRequests++;
+      final headers = <String, String>{};
+      request.headers.forEach(
+        (name, values) => headers[name.toLowerCase()] = values.join(', '),
+      );
+      tileHeaders.add(headers);
       final gate = _tileGate;
       if (gate == null) {
         unawaited(_sendTile(response));

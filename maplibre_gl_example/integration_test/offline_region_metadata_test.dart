@@ -16,7 +16,8 @@
 // INVALID_REGION_DEFINITION for a definition MapLibre cannot download.
 //
 // The resume group pauses a download while the server holds its tiles back.
-// One case resumes it and waits for its Success event. The other comes as
+// One case resumes it and waits for its Success event, another changes the
+// metadata of a download under way, which must still finish. The last comes as
 // close to an app restart as one run can: it exports the store with the
 // paused region in it, deletes the region and merges the copy back, so the
 // region is stored but no download of this session follows it. It resumes
@@ -43,6 +44,8 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 // ignore: implementation_imports
 import 'package:maplibre_gl/src/native/messages.g.dart'
     show MapLibreGlobalHostApi;
+import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart'
+    show MapLibreGlobalPlatform;
 import 'package:path_provider/path_provider.dart';
 
 import 'support/map_harness.dart';
@@ -232,10 +235,11 @@ void main() {
     ) async {
       if (kIsWeb) return;
 
-      // setMaximumAmbientCacheSize throws an ArgumentError before native.
+      // setMaximumAmbientCacheSize throws an ArgumentError before the
+      // platform, which checks the size again.
       final error = await expectPlatformError(
         tester,
-        MapLibreGlobalHostApi().setMaximumAmbientCacheSize(-1),
+        MapLibreGlobalPlatform.instance.setMaximumAmbientCacheSize(-1),
         'setMaximumAmbientCacheSize(-1) in native',
         code: 'INVALID_ARGUMENT',
       );
@@ -245,6 +249,7 @@ void main() {
     testWidgets('metadata that is not JSON fails with INVALID_ARGUMENT in '
         'native', (tester) async {
       // iOS crashed on it. The public functions encode the metadata first.
+      // With the FFI engine the platform checks it again, in Dart.
       if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
 
       final definition = OfflineRegionDefinition(
@@ -255,16 +260,25 @@ void main() {
         mapStyleUrl: 'https://example.invalid/style.json',
         minZoom: 0,
         maxZoom: 1,
-      ).toMap();
+      );
       final error = await expectPlatformError(
         tester,
-        MapLibreGlobalHostApi().downloadOfflineRegion(-1, definition, {
-          'n': double.nan,
-        }),
+        usesFfi
+            ? MapLibreGlobalPlatform.instance.downloadOfflineRegion(
+                definition,
+                metadata: {'n': double.nan},
+              )
+            : MapLibreGlobalHostApi().downloadOfflineRegion(
+                -1,
+                definition.toMap(),
+                {'n': double.nan},
+              ),
         'downloadOfflineRegion with NaN metadata in native',
         code: 'INVALID_ARGUMENT',
       );
-      expect(error.message, 'Metadata is not JSON serializable');
+      if (!usesFfi) {
+        expect(error.message, 'Metadata is not JSON serializable');
+      }
     });
 
     testWidgets('mergeOfflineRegions of a missing file fails with '
@@ -319,15 +333,20 @@ void main() {
           'downloadOfflineRegion with $reason',
           code: 'INVALID_REGION_DEFINITION',
         );
-        // Dart rejects these first. iOS checks them too.
-        if (defaultTargetPlatform == TargetPlatform.iOS) {
+        // Dart rejects these first. iOS checks them too, and so does the FFI
+        // engine's platform.
+        if (defaultTargetPlatform == TargetPlatform.iOS || usesFfi) {
           await expectPlatformError(
             tester,
-            MapLibreGlobalHostApi().downloadOfflineRegion(
-              -1,
-              definition.toMap(),
-              {},
-            ),
+            usesFfi
+                ? MapLibreGlobalPlatform.instance.downloadOfflineRegion(
+                    definition,
+                  )
+                : MapLibreGlobalHostApi().downloadOfflineRegion(
+                    -1,
+                    definition.toMap(),
+                    {},
+                  ),
             'downloadOfflineRegion with $reason in native',
             code: 'INVALID_REGION_DEFINITION',
           );
@@ -339,12 +358,13 @@ void main() {
         'INVALID_ARGUMENT', (tester) async {
       if (kIsWeb) return;
 
-      // setOfflineMaxConcurrentRequests asserts both before native. iOS has
-      // no total limit, and still rejects one Android would reject.
-      final api = MapLibreGlobalHostApi();
+      // setOfflineMaxConcurrentRequests asserts both before the platform,
+      // which checks them again. iOS has no total limit, and still rejects
+      // one Android would reject.
+      final global = MapLibreGlobalPlatform.instance;
       final total = await expectPlatformError(
         tester,
-        api.setOfflineMaxConcurrentRequests(0, null),
+        global.setOfflineMaxConcurrentRequests(maxRequests: 0),
         'setOfflineMaxConcurrentRequests(maxRequests: 0) in native',
         code: 'INVALID_ARGUMENT',
       );
@@ -352,7 +372,7 @@ void main() {
 
       final perHost = await expectPlatformError(
         tester,
-        api.setOfflineMaxConcurrentRequests(null, 0),
+        global.setOfflineMaxConcurrentRequests(maxRequestsPerHost: 0),
         'setOfflineMaxConcurrentRequests(maxRequestsPerHost: 0) in native',
         code: 'INVALID_ARGUMENT',
       );
@@ -402,6 +422,60 @@ void main() {
       );
       await pumpUntil(tester, finished.future, 'the resumed download');
 
+      final status = await pumpUntil(
+        tester,
+        getOfflineRegionStatus(region.id),
+        'getOfflineRegionStatus',
+      );
+      expect(status.isComplete, isTrue);
+    });
+
+    testWidgets('new metadata leaves a download running and its events '
+        'coming', (tester) async {
+      if (kIsWeb) return;
+      final tiles = server = await TileServer.start(tileBytes: _tileBytes);
+      tiles.holdTiles();
+
+      final finished = Completer<void>();
+      final region = await pumpUntil(
+        tester,
+        downloadOfflineRegion(
+          OfflineRegionDefinition(
+            bounds: LatLngBounds(
+              southwest: const LatLng(-1, -1),
+              northeast: const LatLng(1, 1),
+            ),
+            mapStyleUrl: tiles.styleUrl,
+            minZoom: 0,
+            maxZoom: 1,
+          ),
+          metadata: {'name': 'running'},
+          onEvent: (event) {
+            if (finished.isCompleted) return;
+            if (event is Success) finished.complete();
+            if (event is Error) finished.completeError(event.cause);
+          },
+        ),
+        'downloadOfflineRegion',
+      );
+      downloaded.add(region.id);
+      await pumpUntilValue(
+        tester,
+        () async => tiles.tileRequests,
+        (requests) => requests > 0,
+        'the first tile request',
+      );
+
+      // The download is waiting for its tiles when the metadata changes.
+      final updated = await pumpUntil(
+        tester,
+        updateOfflineRegionMetadata(region.id, {'name': 'renamed'}),
+        'updateOfflineRegionMetadata',
+      );
+      expect(updated.metadata, {'name': 'renamed'});
+
+      tiles.releaseTiles();
+      await pumpUntil(tester, finished.future, 'the download to finish');
       final status = await pumpUntil(
         tester,
         getOfflineRegionStatus(region.id),

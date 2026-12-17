@@ -14,11 +14,15 @@ class TileServer {
 
   int tileRequests = 0;
 
+  final List<Map<String, String>> tileHeaders = [];
+
   void holdTiles() {}
 
   void releaseTiles() {}
 
   String get styleUrl => throw UnsupportedError('TileServer needs dart:io.');
+
+  String get tileUrl => throw UnsupportedError('TileServer needs dart:io.');
 
   Future<void> close() async {}
 }

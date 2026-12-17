@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:maplibre_gl_native/maplibre_gl_native.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 // PMTiles protocol registration is JS interop, so it only exists on web; the
@@ -84,6 +85,9 @@ String? _initialExampleSlug() {
 }
 
 Future<void> main() async {
+  // `--dart-define=FFI=true` runs every example on the experimental FFI
+  // engine (maplibre_gl_native), on Android and iOS.
+  if (const bool.fromEnvironment('FFI')) MapLibreGlNative.use();
   // Deliberately no MapLibreMap.preWarm() here. This app opens on a list of
   // examples, not on a map, so pre-warming would pay for engine start-up that
   // the first screen does not use, and demonstrating it in that position would
