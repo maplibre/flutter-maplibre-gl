@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/frame_pacing.dart';
 import 'package:maplibre_gl_native/src/native_runtimes.dart';
 import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 
-/// One map: its runtime, its render session on a SurfaceProducer texture,
-/// and the frame loop.
+/// One map: its runtime, its render target on a Flutter texture, and the
+/// frame loop.
 final class MapRenderer {
   MapRenderer._(
     this.runtime,
@@ -24,7 +25,10 @@ final class MapRenderer {
   final FrameTarget _target;
   final FramePacing pacing;
   LogicalExtent _extent;
-  late RenderSessionHandle _session;
+
+  /// Counts the attaches, so a frame of a target that a sleep detached is
+  /// not handed to Flutter after a wake attached a new one.
+  var _attachment = 0;
 
   final stats = FrameStats();
 
@@ -40,9 +44,9 @@ final class MapRenderer {
   /// `Texture` widget shows the new [textureId].
   VoidCallback? onTextureChanged;
 
-  /// The attached render session, or null while the map sleeps or after
-  /// dispose. Feature queries answer from its latest frame.
-  RenderSessionHandle? get session => _disposed || _asleep ? null : _session;
+  /// The map while it renders to its target, or null while it sleeps or
+  /// after dispose. Feature queries answer from its latest frame.
+  MapHandle? get renderedMap => _disposed || _asleep ? null : map;
   LogicalExtent get extent => _extent;
 
   var _disposed = false;
@@ -79,7 +83,7 @@ final class MapRenderer {
     final early = <RuntimeEvent>[];
     final runtime = await NativeRuntimes.create();
     await runtime.setEventHandler(
-      RuntimeEventHandler(
+      handler: RuntimeEventHandler(
         callback: (events) {
           final r = renderer;
           if (r == null) {
@@ -90,8 +94,14 @@ final class MapRenderer {
         },
       ),
     );
-    final map = runtime.createMap(MapOptions(initialExtent: extent));
-    await Future.wait([map.ready, ?setUp?.call(map)]);
+    final map = runtime.createMap(MapCreateOptions(initialExtent: extent));
+    await Future.wait([
+      map.ready,
+      // Before any camera, so the first one already keeps to the SDKs'
+      // limits.
+      map.setOptions(CameraCodec.sdkCameraSettings),
+      ?setUp?.call(map),
+    ]);
     renderer = MapRenderer._(runtime, map, target, extent, pacing);
     await renderer._attach();
     // Kept, with the events of the attach, until the caller is ready.
@@ -122,20 +132,23 @@ final class MapRenderer {
   }
 
   Future<void> _attach() async {
-    _session = _target.attach(
+    // A map that slept through a resize takes its new size before the
+    // target attaches at it.
+    if (map.getSnapshot().view.extent != _extent) await map.resize(_extent);
+    _attachment++;
+    await _target.attach(
       map,
       _extent,
-      RenderSessionAttachOptions(
+      RenderAttachOptions(
         driver: RenderDriverKind.coreWorker,
         frameWake: Wake(callback: _drainFrames),
       ),
     );
-    await _session.ready;
     switch (pacing) {
       case FramePacing.library:
         // Must run on a thread with an ALooper: the UI thread is Android's
         // main thread while Flutter merges the UI and platform threads.
-        _session.setFramePacing(options: const FramePacingOptions());
+        map.setFramePacing(options: const FramePacingOptions());
       case FramePacing.dartDemand:
         _demandFrame();
     }
@@ -178,18 +191,18 @@ final class MapRenderer {
     _lastDemandAt = now;
     final token = _nextToken++;
     _pendingToken = token;
-    _session.demandFrame(
+    map.demandFrame(
       FrameDemand(flags: FrameDemandFlag.waitForUpdate, token: token),
     );
   }
 
   void _drainFrames() {
     if (_disposed || _asleep) return;
-    final session = _session;
+    final attachment = _attachment;
     RenderFrameResult? rendered;
     var answered = false;
     var notReady = false;
-    for (final result in session.drainFrameResults()) {
+    for (final result in map.drainFrameResults()) {
       if (result.disposition == RenderResult.rendered) {
         stats.markRendered();
         rendered = result;
@@ -211,8 +224,8 @@ final class MapRenderer {
     // so a ring target never renders into the image on screen. The queue
     // already logs an error, so it must not also reach the zone as uncaught.
     _enqueue(() async {
-      if (_disposed || _asleep || !identical(session, _session)) return;
-      if (await _target.present(session)) onFrame?.call(frame);
+      if (_disposed || _asleep || attachment != _attachment) return;
+      if (await _target.present(map)) onFrame?.call(frame);
     }).whenComplete(() {
       if (answered) _demandFrame();
     }).ignore();
@@ -226,7 +239,7 @@ final class MapRenderer {
     });
   }
 
-  /// Session changes run one after the other, in the order they were asked.
+  /// Target changes run one after the other, in the order they were asked.
   Future<void> _queue = Future.value();
 
   Future<void> _enqueue(Future<void> Function() action) {
@@ -241,8 +254,8 @@ final class MapRenderer {
   var _wantAsleep = false;
 
   /// Puts the map to sleep while the app is hidden, or wakes it. Asleep, the
-  /// session is released, which frees the renderer's GPU memory; the map keeps
-  /// its style, sources and camera, and a new session attaches on wake. The
+  /// target is detached, which frees the renderer's GPU memory; the map keeps
+  /// its style, sources and camera, and a new target attaches on wake. The
   /// last call wins.
   void setAsleep({required bool asleep}) {
     _wantAsleep = asleep;
@@ -254,9 +267,9 @@ final class MapRenderer {
         _capTimer?.cancel();
         _capTimer = null;
         _pendingToken = null;
-        if (pacing == FramePacing.library) _session.setFramePacing();
-        await _target.beforeRelease(_session);
-        await _session.release();
+        if (pacing == FramePacing.library) map.setFramePacing();
+        await _target.beforeDetach(map);
+        await map.detachTarget();
         _target.releaseTexture();
       } else {
         _asleep = false;
@@ -267,7 +280,7 @@ final class MapRenderer {
     }).ignore();
   }
 
-  /// Sizes the texture and the session. A new Surface moves the session.
+  /// Sizes the texture and the map. A new Surface moves the map's target.
   Future<void> resize(LogicalExtent extent) => _enqueue(() => _resize(extent));
 
   Future<void> _resize(LogicalExtent extent) async {
@@ -275,7 +288,7 @@ final class MapRenderer {
     _extent = extent;
     // A sleeping map attaches at the new extent when it wakes.
     if (_asleep) return;
-    await _target.resize(_session, extent);
+    await _target.resize(map, extent);
   }
 
   Future<void> dispose() async {
@@ -285,11 +298,10 @@ final class MapRenderer {
     await _queue;
     try {
       if (!_asleep) {
-        if (pacing == FramePacing.library) _session.setFramePacing();
-        await _target.beforeRelease(_session);
-        // Unlike abandon(), release() detaches off the UI thread.
-        await _session.release();
+        if (pacing == FramePacing.library) map.setFramePacing();
+        await _target.beforeDetach(map);
       }
+      // Unlike abandonTarget(), release() detaches off the UI thread.
       await map.release();
       await NativeRuntimes.release(runtime);
     } on Object catch (error) {

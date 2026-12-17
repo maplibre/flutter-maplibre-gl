@@ -53,7 +53,8 @@ abstract interface class GlobalNative {
   /// [onStatus].
   OfflineStore openOfflineStore(OfflineStatusListener onStatus);
 
-  /// Forces the library offline, or lets it use the network.
+  /// Forces the library offline, or hands the network state back to the
+  /// system's connectivity.
   void setNetworkOffline(bool offline);
 
   /// Sends [headers] with every request of every runtime.
@@ -88,8 +89,8 @@ final class FfiGlobalNative implements GlobalNative {
       RuntimeOfflineStore(onStatus);
 
   @override
-  void setNetworkOffline(bool offline) => mln.setNetworkStatus(
-    offline ? mln.NetworkStatus.offline : mln.NetworkStatus.online,
+  void setNetworkOffline(bool offline) => mln.setNetworkMode(
+    offline ? mln.NetworkMode.offline : mln.NetworkMode.automatic,
   );
 
   @override
@@ -145,7 +146,7 @@ final class RuntimeOfflineStore implements OfflineStore {
     final runtime = await NativeRuntimes.create();
     try {
       await runtime.setEventHandler(
-        mln.RuntimeEventHandler(callback: _onEvents),
+        handler: mln.RuntimeEventHandler(callback: _onEvents),
       );
     } catch (_) {
       await NativeRuntimes.release(runtime);
@@ -185,7 +186,10 @@ final class RuntimeOfflineStore implements OfflineStore {
   Future<mln.OfflineRegionInfo> updateMetadata(
     int id,
     Uint8List metadata,
-  ) async => (await _handle).updateOfflineRegionMetadata(id, metadata);
+  ) async => (await _handle).updateOfflineRegion(
+    id,
+    mln.OfflineRegionUpdate(metadata: metadata),
+  );
 
   @override
   Future<void> deleteRegion(int id) async =>
@@ -197,21 +201,25 @@ final class RuntimeOfflineStore implements OfflineStore {
 
   @override
   Future<void> setDownloadState(int id, {required bool active}) async =>
-      (await _handle).setOfflineRegionDownloadState(
+      (await _handle).updateOfflineRegion(
         id,
-        active
-            ? mln.OfflineRegionDownloadState.active
-            : mln.OfflineRegionDownloadState.inactive,
+        mln.OfflineRegionUpdate(
+          downloadState: active
+              ? mln.OfflineRegionDownloadState.active
+              : mln.OfflineRegionDownloadState.inactive,
+        ),
       );
 
   @override
   Future<void> setObserved(int id, {required bool observed}) async =>
-      (await _handle).setOfflineRegionObserved(
+      (await _handle).updateOfflineRegion(
         id,
-        observed
-            ? mln.RuntimeEventFlag.offlineRegionStatusChanged |
-                  mln.RuntimeEventFlag.offlineRegionResponseError
-            : mln.RuntimeEventFlag.none,
+        mln.OfflineRegionUpdate(
+          observedEvents: observed
+              ? mln.RuntimeEventFlag.offlineRegionStatusChanged |
+                    mln.RuntimeEventFlag.offlineRegionResponseError
+              : mln.RuntimeEventFlag.none,
+        ),
       );
 
   @override

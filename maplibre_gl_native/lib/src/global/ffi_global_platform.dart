@@ -126,9 +126,9 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
 
   /// Forces the library offline, or lets it use the network again.
   ///
-  /// Unlike Android, `false` does not hand the state back to the system's
-  /// connectivity: the library has no such state and goes online. A request
-  /// made without a network fails as it would on Android.
+  /// As on Android, `false` hands the state back to the system's
+  /// connectivity. A request made without a network fails as it would on
+  /// Android.
   ///
   /// Rejected on iOS, as with the SDK engine: the MapLibre iOS SDK has no
   /// offline switch, so an app sees the same answer whatever the engine.
@@ -413,10 +413,7 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
     await _replaceSameArea(native);
     final mln.OfflineRegionInfo info;
     try {
-      info = await _store.createRegion(
-        mln.OfflineRegionDefinition.tilePyramid(native),
-        bytes,
-      );
+      info = await _store.createRegion(native, bytes);
     } catch (error) {
       _failCreation(
         error is mln.MaplibreException ? nativeMessage(error) : '$error',
@@ -464,9 +461,7 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
   /// a new download replaces it rather than adding a duplicate. A download
   /// of that region ends with REGION_REPLACED. Failures only skip this, as
   /// on Android.
-  Future<void> _replaceSameArea(
-    mln.OfflineTilePyramidRegionDefinition definition,
-  ) async {
+  Future<void> _replaceSameArea(mln.OfflineRegionDefinition definition) async {
     final List<mln.OfflineRegionInfo> regions;
     try {
       regions = await _store.listRegions();

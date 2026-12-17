@@ -122,6 +122,23 @@ void main() {
     expect(read, position);
   });
 
+  test('position reports the longitude within -180 and 180', () {
+    CameraPosition at(double longitude) => CameraCodec.position(
+      mln.Camera(center: mln.LatLng(latitude: 1, longitude: longitude)),
+    );
+    expect(at(190).target, const LatLng(1, -170));
+    expect(at(-540).target, const LatLng(1, -180));
+    expect(at(180).target, const LatLng(1, 180));
+    expect(at(-30).target, const LatLng(1, -30));
+  });
+
+  test('nearestLongitude picks the copy of the world nearest', () {
+    expect(CameraCodec.nearestLongitude(-170, 170), 190);
+    expect(CameraCodec.nearestLongitude(170, -170), -190);
+    expect(CameraCodec.nearestLongitude(10, 380), 370);
+    expect(CameraCodec.nearestLongitude(10, 20), 10);
+  });
+
   test('gesture flags read the options map', () {
     final flags = GestureFlags()
       ..apply({'rotateGesturesEnabled': false, 'tiltGesturesEnabled': false});

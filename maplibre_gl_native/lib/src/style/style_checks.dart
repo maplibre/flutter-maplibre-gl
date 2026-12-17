@@ -10,14 +10,15 @@ import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 /// The checks and conversions of the style calls that need no map, so they
 /// run in unit tests. Each follows the Android backend of maplibre_gl.
 abstract final class StyleChecks {
-  /// The style-spec type of a source, or null for a type the style spec has
-  /// none for, such as a custom source.
-  static String? sourceTypeName(mln.StyleSourceType type) => switch (type) {
-    mln.StyleSourceType.geoJson => 'geojson',
-    mln.StyleSourceType.vector => 'vector',
-    mln.StyleSourceType.raster => 'raster',
-    mln.StyleSourceType.rasterDem => 'raster-dem',
-    mln.StyleSourceType.image => 'image',
+  /// The `type` of a source's style JSON when it is one of the style-spec
+  /// types that the calls check, or null for any other, such as a source
+  /// type that a registry adds.
+  static String? sourceTypeName(Object? type) => switch (type) {
+    'geojson' ||
+    'vector' ||
+    'raster' ||
+    'raster-dem' ||
+    'image' => type! as String,
     _ => null,
   };
 
@@ -506,3 +507,13 @@ abstract final class StyleChecks {
 class _Unbuildable implements Exception {
   const _Unbuildable();
 }
+
+/// The style JSON of the source [sourceId] of [map], or null when the style
+/// has no such source.
+Future<Map<String, Object?>?> styleSourceJson(
+  mln.MapHandle map,
+  String sourceId,
+) async => switch (await map.getStyleSourceJson(sourceId)) {
+  final Map<String, Object?> json => json,
+  _ => null,
+};

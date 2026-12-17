@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl_native/src/location/user_location.dart';
+import 'package:maplibre_gl_native/src/map_host.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
@@ -16,7 +17,7 @@ class LocationPuck extends StatefulWidget {
   const LocationPuck({
     required this.state,
     required this.camera,
-    required this.projection,
+    required this.view,
     super.key,
   });
 
@@ -25,8 +26,8 @@ class LocationPuck extends StatefulWidget {
   /// The camera of the frame on screen; null before the first one.
   final ValueListenable<mln.Camera?> camera;
 
-  /// The projection of the frame on screen.
-  final mln.MapProjectionHandle Function() projection;
+  /// The view of the frame on screen.
+  final ViewConverter Function() view;
 
   @override
   State<LocationPuck> createState() => _LocationPuckState();
@@ -86,13 +87,13 @@ class _LocationPuckState extends State<LocationPuck>
         final location = widget.state.shown;
         final camera = widget.camera.value;
         if (location == null || camera == null) return const SizedBox.expand();
-        final projection = widget.projection();
+        final view = widget.view();
         final position = mln.LatLng(
           latitude: location.position.latitude,
           longitude: location.position.longitude,
         );
-        final point = projection.pixelForLatLng(position);
-        final metersPerPixel = projection.metersPerPixelAtLatitude(
+        final point = view.pointOf(position);
+        final metersPerPixel = view.metersPerPixelAtLatitude(
           location.position.latitude,
         );
         return CustomPaint(

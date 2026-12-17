@@ -38,7 +38,7 @@ final class DesktopPlatform implements NativePlatform {
   late final (GpuDeviceHandle?, String?) _gpuDevice = _createGpuDevice();
 
   /// The Vulkan device on Flutter's GPU, or null where there is none, so a
-  /// session renders on the platform's default device.
+  /// map renders on the platform's default device.
   @override
   GpuDeviceHandle? get device => _gpuDevice.$1;
 

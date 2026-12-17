@@ -15,9 +15,9 @@ abstract interface class FfiMapHost {
   /// map goes away first.
   Future<mln.MapHandle> get sizedMap;
 
-  /// The projection of the frame on screen, for screen points that match what
-  /// the user sees. Only valid after [readyMap] completed.
-  mln.MapProjectionHandle shownProjection();
+  /// The view of the frame on screen, for screen points that match what the
+  /// user sees. Only valid after [readyMap] completed.
+  ViewConverter shownView();
 
   /// The size of the map view in logical pixels.
   ({double width, double height}) get viewSize;
@@ -42,4 +42,45 @@ abstract interface class FfiMapHost {
   /// Converts a point of the map view to the payload `point` and `latLng`
   /// that maplibre_gl's click callbacks take.
   Map<String, dynamic> pointEvent(Offset point);
+}
+
+/// Converts between the screen points and the locations of one view of
+/// [map]: [view], or the map's current view when it is null.
+final class ViewConverter {
+  const ViewConverter(this.map, [this.view]);
+
+  final mln.MapHandle map;
+  final mln.MapView? view;
+
+  /// The highest latitude Web Mercator draws.
+  static const _maxLatitude = 85.051128779806604;
+
+  /// The locations drawn at [points], their longitudes within -180 and 180.
+  List<mln.LatLng> latLngsAt(List<mln.ScreenPoint> points) =>
+      map.latLngsForPixels(points, true, view: view);
+
+  mln.LatLng latLngAt(mln.ScreenPoint point) => latLngsAt([point]).single;
+
+  /// Where [locations] draw, in the copy of the world nearest the camera.
+  List<mln.ScreenPoint> pointsOf(List<mln.LatLng> locations) =>
+      map.pixelsForLatLngs(locations, view: view);
+
+  mln.ScreenPoint pointOf(mln.LatLng location) => pointsOf([location]).single;
+
+  /// How many meters a pixel covers at [latitude] and the view's zoom,
+  /// ignoring pitch.
+  double metersPerPixelAtLatitude(double latitude) {
+    final center = (view ?? map.getSnapshot().view).camera.center;
+    return map
+            .getLocationInfo(
+              mln.ViewLocationInfoField.metersPerPixel,
+              view: view,
+              coordinate: mln.LatLng(
+                latitude: latitude.clamp(-_maxLatitude, _maxLatitude),
+                longitude: center.longitude,
+              ),
+            )
+            .metersPerPixel ??
+        0;
+  }
 }

@@ -238,7 +238,7 @@ bool maplibre_gl_native_gpu_texture_slot_in_use(int64_t engine_id,
 void map_libre_gl_native_plugin_register_with_registrar(
     FlPluginRegistrar* registrar) {
   // Every engine registers a plugin of its own, which lives as long as the
-  // process: render sessions on core workers may outlive the engine, and
+  // process: maps rendering on core workers may outlive the engine, and
   // Linux plugins get no shutdown call.
   new maplibre_gl_native::LinuxPlugin(registrar);
 }

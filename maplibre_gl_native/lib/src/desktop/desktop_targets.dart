@@ -31,17 +31,17 @@ abstract base class _RingTarget extends FrameTarget {
   /// How the ring shares its images with the plugin.
   GpuExportKindFlag get exportKind;
 
-  /// The number of the session's current ring.
+  /// The number of the map's current ring.
   var ring = 0;
 
   @override
-  RenderSessionHandle attach(
+  Future<void> attach(
     MapHandle map,
     LogicalExtent extent,
-    RenderSessionAttachOptions options,
+    RenderAttachOptions options,
   ) {
     ring++;
-    return map.attach(
+    return map.attachTarget(
       RenderTarget.exportedRing(
         ExportedRingTarget(
           logicalSize: logicalSize(extent),
@@ -56,7 +56,7 @@ abstract base class _RingTarget extends FrameTarget {
     );
   }
 
-  /// The session no longer touches the ring.
+  /// The map no longer touches the ring.
   @override
   void dispose() => DesktopPlugin.disposeTexture(textureId);
 }
@@ -73,24 +73,28 @@ final class DxgiRingTarget extends _RingTarget {
   /// Flutter keeps showing the old ring's copy until a frame of the new one
   /// arrives.
   @override
-  Future<void> resize(RenderSessionHandle session, LogicalExtent extent) async {
-    await session.resize(extent);
+  Future<void> resize(MapHandle map, LogicalExtent extent) async {
+    await map.resize(extent);
     ring++;
   }
 
   @override
-  Future<bool> present(RenderSessionHandle session) async {
-    final frame = session.acquireFrame();
+  Future<bool> present(MapHandle map) async {
+    final frame = map.acquireFrame();
     if (frame == null) return false;
     try {
-      frame.withDxgiSharedTexture(
-        (view) => DesktopPlugin.presentSharedTexture(
+      final slot = frame.getInfo().slot;
+      frame.withTexture(AcquiredFrameTextureKind.dxgiSharedTexture, (texture) {
+        if (texture is! ScopedAcquiredFrameTextureDxgiSharedTexture) {
+          throw StateError('The frame has no DXGI shared texture.');
+        }
+        DesktopPlugin.presentSharedTexture(
           textureId,
           ring: ring,
-          slot: view.slot,
-          handle: view.handle.address,
-        ),
-      );
+          slot: slot,
+          handle: texture.value.handle.address,
+        );
+      });
     } finally {
       // The copy completed before the plugin returned.
       frame.release(const GpuSync());
@@ -117,36 +121,41 @@ final class GlRingTarget extends _RingTarget {
 
   Timer? _recycler;
 
-  /// The session resizes only while it holds no frame, so the held frames go
+  /// The map resizes only while it holds no frame, so the held frames go
   /// first. Flutter keeps showing the old ring's image, whose memory OpenGL
   /// keeps, until a frame of the new ring arrives.
   @override
-  Future<void> resize(RenderSessionHandle session, LogicalExtent extent) async {
+  Future<void> resize(MapHandle map, LogicalExtent extent) async {
     _stopRecycler();
     _held.releaseAll();
-    await session.resize(extent);
+    await map.resize(extent);
     ring++;
   }
 
   @override
-  Future<bool> present(RenderSessionHandle session) async {
+  Future<bool> present(MapHandle map) async {
     _releaseFree();
-    final frame = session.acquireFrame();
+    final frame = map.acquireFrame();
     if (frame == null) return false;
     final int slot;
     try {
-      slot = frame.withOpaqueFd((view) {
+      final info = frame.getInfo();
+      slot = info.slot;
+      frame.withTexture(AcquiredFrameTextureKind.opaqueFd, (texture) {
+        if (texture is! ScopedAcquiredFrameTextureOpaqueFd) {
+          throw StateError('The frame has no opaque fd.');
+        }
+        final view = texture.value;
         DesktopPlugin.presentGpuTexture(
           textureId,
           ring: ring,
-          slot: view.slot,
+          slot: slot,
           fd: view.fd,
           size: view.allocationSize,
           dedicated: view.dedicated,
-          width: view.width,
-          height: view.height,
+          width: info.width,
+          height: info.height,
         );
-        return view.slot;
       });
     } on Object {
       frame.release(const GpuSync());
@@ -177,7 +186,7 @@ final class GlRingTarget extends _RingTarget {
   }
 
   @override
-  Future<void> beforeRelease(RenderSessionHandle session) async {
+  Future<void> beforeDetach(MapHandle map) async {
     _stopRecycler();
     _held.releaseAll();
   }
@@ -201,27 +210,27 @@ final class PixelBufferTarget extends FrameTarget {
   final GpuDeviceHandle? device;
 
   @override
-  RenderSessionHandle attach(
+  Future<void> attach(
     MapHandle map,
     LogicalExtent extent,
-    RenderSessionAttachOptions options,
-  ) => map.attach(
+    RenderAttachOptions options,
+  ) => map.attachTarget(
     RenderTarget.offscreen(OffscreenTarget(logicalSize: logicalSize(extent))),
     options,
     device: device,
   );
 
   @override
-  Future<void> resize(RenderSessionHandle session, LogicalExtent extent) =>
-      session.resize(extent);
+  Future<void> resize(MapHandle map, LogicalExtent extent) =>
+      map.resize(extent);
 
   @override
-  Future<bool> present(RenderSessionHandle session) async {
+  Future<bool> present(MapHandle map) async {
     final TextureReadbackResult image;
     try {
-      image = await session.readTexture();
+      image = await map.readTexture();
     } on MaplibreException catch (error) {
-      // A resize ran after the frame was rendered, so the session has no
+      // A resize ran after the frame was rendered, so the map has no
       // frame to read yet: like a ring with no frame, wait for the next one.
       if (error.status == Status.invalidState) return false;
       rethrow;

@@ -42,7 +42,9 @@ abstract final class NativeRuntimes {
   }
 
   /// The headers the library or the platform manages, which the C API
-  /// refuses in a header rule (`mln_http_header_transform_response_set_header`).
+  /// refuses in a resource transform's answer
+  /// (`mln_resource_transform_response`), and `User-Agent`, which the maps
+  /// leave to the library.
   static const managedHeaders = {
     'accept-encoding',
     'connection',
@@ -97,29 +99,25 @@ abstract final class NativeRuntimes {
 
   static Future<void> _applyHeaders(RuntimeHandle runtime) async {
     try {
-      if (_headers.isEmpty) {
-        await runtime.clearHttpHeaderTransform();
-      } else {
-        await runtime.setHttpHeaderTransform(_headerTransform(_headers));
-      }
+      await runtime.setResourceTransform(
+        transform: _headers.isEmpty ? null : _headerTransform(_headers),
+      );
     } on Object catch (error) {
       debugPrint('maplibre_gl_native: setting HTTP headers failed: $error');
     }
   }
 }
 
-/// One rule that adds [headers] to every request of every kind, as the
+/// A transform that adds [headers] to every request of every kind, as the
 /// Android backend's OkHttp interceptor does.
-HttpHeaderTransform _headerTransform(Map<String, String> headers) =>
-    HttpHeaderTransform(
-      rules: [
-        HttpHeaderRule(
-          flags: UrlMatchFlag.glob,
-          url: '**',
-          headers: [
-            for (final MapEntry(:key, :value) in headers.entries)
-              HttpHeader(name: key, value: value),
-          ],
-        ),
-      ],
-    );
+ResourceTransform _headerTransform(Map<String, String> headers) {
+  final response = ResourceTransformResponse(
+    headers: [
+      for (final MapEntry(:key, :value) in headers.entries)
+        HttpHeader(name: key, value: value),
+    ],
+  );
+  return ResourceTransform(
+    callback: (kind, url, request) => request.complete(response: response),
+  );
+}

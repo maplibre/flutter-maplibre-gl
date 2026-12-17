@@ -73,9 +73,7 @@ void main() {
       expect(stored.active, isTrue);
       expect(stored.observed, isTrue);
       expect(
-        (stored.definition as mln.OfflineRegionDefinitionTilePyramid)
-            .value
-            .pixelRatio,
+        stored.definition.pixelRatio,
         2,
       );
       expect(events, isEmpty, reason: 'the start follows the answer');
@@ -299,9 +297,7 @@ void main() {
       () async {
         await platform.setOfflineTileCountLimit(100);
         final id = store().add(
-          mln.OfflineRegionDefinition.tilePyramid(
-            nativeDefinition(area, 1),
-          ),
+          nativeDefinition(area, 1),
           status: status(completed: 1, requiredTiles: 50, active: false),
         );
         await platform.resumeOfflineRegionDownload(id);
@@ -316,7 +312,7 @@ void main() {
     test('does not resume a region already over the limit', () async {
       await platform.setOfflineTileCountLimit(100);
       final id = store().add(
-        mln.OfflineRegionDefinition.tilePyramid(nativeDefinition(area, 1)),
+        nativeDefinition(area, 1),
         status: status(completed: 1, requiredTiles: 150, active: false),
       );
       await platform.resumeOfflineRegionDownload(id);
@@ -354,7 +350,7 @@ void main() {
 
     test('resume leaves a complete region as it is', () async {
       final id = store().add(
-        mln.OfflineRegionDefinition.tilePyramid(nativeDefinition(area, 1)),
+        nativeDefinition(area, 1),
         status: status(completed: 10, active: false),
       );
       await platform.resumeOfflineRegionDownload(id);
@@ -363,7 +359,7 @@ void main() {
 
     test('a pause while a resume looks the region up wins', () async {
       final id = store().add(
-        mln.OfflineRegionDefinition.tilePyramid(nativeDefinition(area, 1)),
+        nativeDefinition(area, 1),
         status: status(completed: 1, active: false),
       );
       final resume = platform.resumeOfflineRegionDownload(id);
@@ -376,7 +372,7 @@ void main() {
   group('status, metadata and delete', () {
     test('getOfflineRegionStatus reads the counts', () async {
       final id = store().add(
-        mln.OfflineRegionDefinition.tilePyramid(nativeDefinition(area, 1)),
+        nativeDefinition(area, 1),
         status: status(completed: 5, required: 20),
       );
       final value = await platform.getOfflineRegionStatus(id);

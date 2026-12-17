@@ -164,12 +164,15 @@ class _MapGesturesState extends State<MapGestures> {
     if (_frameTick case final id?) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(id);
     }
-    _recognizer.release();
+    _recognizer.dispose();
     super.dispose();
   }
 
   void _handle(GestureInput input) =>
       _schedule(_recognizer.handle(input, _now));
+
+  /// Advances the glide or snap under way to now.
+  GestureResult _tick() => _recognizer.handle(const GestureInputTick(), _now);
 
   /// Ticks the recognizer when its last result asks for it: on the next
   /// display frame, or at a time. Without a next tick the move is over.
@@ -181,7 +184,7 @@ class _MapGesturesState extends State<MapGestures> {
         final scheduler = SchedulerBinding.instance;
         _frameTick = scheduler.scheduleFrameCallback((_) {
           _frameTick = null;
-          if (mounted) _schedule(_recognizer.tick(_now));
+          if (mounted) _schedule(_tick());
         });
         scheduler.scheduleFrame();
       case GestureNextTick.at:
@@ -190,7 +193,7 @@ class _MapGesturesState extends State<MapGestures> {
         _tickTimer = Timer(
           Duration(microseconds: (waitMs * 1000).round()),
           () {
-            if (mounted) _schedule(_recognizer.tick(_now));
+            if (mounted) _schedule(_tick());
           },
         );
       default:

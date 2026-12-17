@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show internal;
 /// Who decides when the map renders a frame.
 enum FramePacing {
   /// The library, at each display refresh after the map changed
-  /// (`RenderSessionHandle.setFramePacing`, through `AChoreographer` on
+  /// (`MapHandle.setFramePacing`, through `AChoreographer` on
   /// Android). Dart only drains the results.
   library,
 

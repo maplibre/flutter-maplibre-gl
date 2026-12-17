@@ -34,11 +34,55 @@ abstract final class CameraCodec {
     );
   }
 
+  /// [camera] as maplibre_gl reports it. The engine keeps the copy of the
+  /// world the camera is in, so its longitude can leave -180 to 180; the
+  /// target is reported wrapped, as the engine reported it before.
   static CameraPosition position(mln.Camera camera) => CameraPosition(
-    target: fromLatLng(camera.center),
+    target: LatLng(
+      camera.center.latitude,
+      wrapLongitude(camera.center.longitude),
+    ),
     zoom: camera.zoom,
     bearing: camera.bearing,
     tilt: camera.pitch,
+  );
+
+  /// [longitude] moved into -180 to 180 by whole turns. A longitude in that
+  /// range, 180 included, stays as it is.
+  static double wrapLongitude(double longitude) =>
+      longitude >= -180 && longitude <= 180
+      ? longitude
+      : (longitude + 180) % 360 - 180;
+
+  /// [longitude] moved by whole turns to the copy of the world nearest
+  /// [reference], so a camera move from [reference] takes the shortest way,
+  /// as MapLibre Native's SDKs move a camera that no bounds hold.
+  static double nearestLongitude(double longitude, double reference) =>
+      longitude + 360 * ((reference - longitude) / 360).roundToDouble();
+
+  /// Map settings that keep the camera as the Android and iOS SDKs have it,
+  /// where the engine's defaults differ: a flat pitch limit of 60 degrees,
+  /// a free bearing at every zoom, no rubber band past the limits, globe
+  /// pans that keep the bearing, and gestures that only snap to north after
+  /// a glide, without the resistance near it. Notches stay off, as the
+  /// plugin plays no haptics.
+  static final mln.MapOptions sdkCameraSettings = mln.MapOptions(
+    maxPitch: const mln.PitchLimit.fixed(60),
+    bearingLimit: const mln.BearingLimit.free(),
+    elasticity: const mln.CameraElasticity(),
+    globePanMode: mln.GlobePanMode.turntable,
+    detents: const mln.CameraDetents(
+      bearing: mln.AxisDetent(
+        spacing: 360,
+        snapTolerance: 7,
+        snapDurationMs: 300,
+      ),
+    ),
+    notches: mln.CameraNotches(
+      zoom: mln.AxisNotches(),
+      bearing: mln.AxisNotches(),
+      pitch: mln.AxisNotches(),
+    ),
   );
 
   static mln.CameraOptions options(CameraPosition position) =>
