@@ -93,6 +93,10 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
   /// Whether the style is loaded and is the one the app set last.
   bool get _styleUsable => _styleLoaded && !styleRejected;
 
+  /// Notes that the map is about to get a new style. Its loading event comes
+  /// later, and a call made in between must not take the old style for it.
+  void noteStyleSet() => _styleLoaded = false;
+
   /// The widget's `dragEnabled`, from the creation parameters.
   void configureFeatureDrag({required bool dragEnabled}) {
     _watchStyle();

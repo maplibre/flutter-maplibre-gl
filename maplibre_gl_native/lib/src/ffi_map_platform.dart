@@ -301,6 +301,7 @@ class FfiMapPlatform extends MapLibrePlatform
   /// map refuses in [styleRejected].
   Future<void> _setStyle(mln.MapHandle map, String style) async {
     _styleRejected = false;
+    noteStyleSet();
     final trimmed = style.trimLeft();
     if (!trimmed.startsWith('{')) {
       map.discarding.setStyle(mln.JsonDocument.url(style));
