@@ -1,7 +1,8 @@
 # Experimental FFI Engine
 
-`maplibre_gl_native` is a second engine for `maplibre_gl` on Android and iOS. It
-draws the map with MapLibre Native through `dart:ffi`, using the
+`maplibre_gl_native` is a second engine for `maplibre_gl` on Android and iOS,
+and the first one on macOS, Windows and Linux. It draws the map with MapLibre
+Native through `dart:ffi`, using the
 [`maplibre_native_ffi`](https://pub.dev/packages/maplibre_native_ffi) binding,
 instead of the MapLibre Android and iOS SDKs. You turn it on with one line; the
 `maplibre_gl` API stays the same.
@@ -18,12 +19,12 @@ message, and the map is a native view composed with your widgets. The FFI
 engine calls MapLibre Native directly from Dart, and the map is a Flutter
 `Texture` like any other widget:
 
-- Android and iOS run the same Dart code, so they behave the same, errors
+- Every platform runs the same Dart code, so they behave the same, errors
   included.
 - Screen projections such as `toScreenLocation` and `toLatLng` answer without a
   round trip to the platform thread.
 - There is no platform view to compose with your widgets.
-- The same path can later bring the map to desktop.
+- The same path brings the map to desktop: macOS, Windows and Linux.
 
 Measured on an Android emulator, so these are ratios rather than device numbers
 (median of 5 runs; details in `maplibre_gl_example/tool/bench/RESULTS.md`):
@@ -73,17 +74,27 @@ cache and HTTP header functions. To go back, remove the line.
 | --- | --- |
 | Android | MapLibre Native through FFI, drawn with OpenGL ES |
 | iOS | MapLibre Native through FFI, drawn with Metal |
+| macOS | MapLibre Native through FFI, drawn with Metal |
+| Windows, Linux | MapLibre Native through FFI, drawn with Vulkan |
 | Web | Unchanged: MapLibre GL JS |
-| macOS, Windows, Linux | Not supported |
 
-On web and desktop the call does nothing, so it is safe in code shared by every
-platform.
+On web the call does nothing, so it is safe in code shared by every platform.
+On macOS, Windows and Linux there is no SDK engine, so this one turns on by
+itself: adding the package is enough.
 
 ### Requirements
 
 - **Android**: minSdk 24 and a device with OpenGL ES 3.0.
 - **iOS**: iOS 15.5 or later (the minimum of `maplibre_gl`), built with Swift Package Manager. CocoaPods is not
   supported. The iOS simulator runs only on Apple silicon Macs (arm64).
+- **macOS**: macOS 14.3 or later, built with Swift Package Manager. Set the
+  app's deployment target to 14.3, and give a sandboxed app the
+  `com.apple.security.network.client` entitlement, or it can't download
+  tiles.
+- **Windows**: a GPU with a Vulkan driver.
+- **Linux**: a GPU with a Vulkan driver. The map reaches the screen without a
+  copy when the OpenGL driver has `GL_EXT_memory_object_fd`; otherwise each
+  frame is copied through the CPU, which is slower.
 - The first build downloads the MapLibre Native library from the
   [maplibre-native-ffi releases](https://github.com/maplibre/maplibre-native-ffi/releases)
   and checks its digest, so that build needs network access.
@@ -105,12 +116,39 @@ the map reaches the screen:
 The calls listed in [Differences from the SDK engine](#differences-from-the-sdk-engine)
 are the exception.
 
+## Mouse and trackpad
+
+On macOS, Windows and Linux the map follows the mouse and the trackpad:
+
+| Input | Camera |
+| --- | --- |
+| Drag | Pans |
+| Mouse wheel | Zooms around the cursor |
+| Double click | Zooms in |
+| Trackpad scroll | Pans |
+| Trackpad pinch and twist | Zooms and rotates |
+
+`scrollGesturesEnabled`, `zoomGesturesEnabled` and the other gesture options
+apply to these too. There is no mouse gesture for tilt yet: set it through the
+camera.
+
+## Easing on desktop
+
+On macOS, Windows and Linux, `easeCamera` eases along each
+`CameraAnimationInterpolation` curve exactly, as on web. Without one it eases
+along MapLibre Native's own ease out, as on Android and iOS.
+
 ## Cache and offline regions are shared
 
 The FFI engine opens the same database file as the SDK engine, with the same
 schema. The ambient cache and the [offline regions](offline-regions.md) stay
 when you switch engine in either direction: a region downloaded with one
 engine shows offline with the other.
+
+Windows and Linux have no SDK engine, so the file lives in the user's
+application data directory: `%LOCALAPPDATA%\<executable name>\mbgl-offline.db`
+on Windows, and `~/.local/share/<application id>/mbgl-offline.db` on Linux
+(under `$XDG_DATA_HOME` when it is set).
 
 ## Differences from the SDK engine
 
@@ -135,6 +173,8 @@ which applies to every map and has no URL filter.
   There is no limit until you set one.
 - `setOfflineMaxConcurrentRequests` checks its arguments and has no effect: the
   C library keeps its own request limits.
+- `setOffline` works on Android and desktop. On iOS it throws
+  `UnsupportedError`, as with the SDK.
 
 ### Sky, terrain and projection
 

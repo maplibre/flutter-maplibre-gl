@@ -1,14 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:maplibre_gl_native/src/platform/darwin_platform.dart';
+import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 
 void main() {
-  test('the engine runs on Android and iOS only', () {
+  test('the engine runs on Android, iOS, macOS, Windows and Linux', () {
     expect(NativePlatform.supports(TargetPlatform.android), isTrue);
     expect(NativePlatform.supports(TargetPlatform.iOS), isTrue);
-    expect(NativePlatform.supports(TargetPlatform.macOS), isFalse);
-    expect(NativePlatform.supports(TargetPlatform.linux), isFalse);
+    expect(NativePlatform.supports(TargetPlatform.macOS), isTrue);
+    expect(NativePlatform.supports(TargetPlatform.windows), isTrue);
+    expect(NativePlatform.supports(TargetPlatform.linux), isTrue);
+    expect(NativePlatform.supports(TargetPlatform.fuchsia), isFalse);
   });
 
   group('HeldFrames', () {

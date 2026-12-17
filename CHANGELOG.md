@@ -6,7 +6,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ## Unreleased
 
 ### Added
-* **Android, iOS**: [`maplibre_gl_native`](https://maplibre.org/flutter-maplibre-gl/advanced/ffi-engine/) is an experimental engine that draws the map with MapLibre Native through `dart:ffi`. Turn it on with `MapLibreGlNative.use()` before `runApp()`: the `maplibre_gl` API stays the same, and the cache and offline regions are shared with the SDK engine.
+* **Android, iOS, macOS, Windows, Linux**: [`maplibre_gl_native`](https://maplibre.org/flutter-maplibre-gl/advanced/ffi-engine/) is an experimental engine that draws the map with MapLibre Native through `dart:ffi`. Turn it on with `MapLibreGlNative.use()` before `runApp()`: the `maplibre_gl` API stays the same, and the cache and offline regions are shared with the SDK engine. It also brings `maplibre_gl` to macOS, Windows and Linux, where it turns on by itself.
 
 ### Fixed
 * An annotation dragged while its map is disposed no longer raises an uncaught `MAP_DISPOSED` error (#1229).

@@ -68,6 +68,16 @@ void main() {
         expect(encodeUrl(text), isNull, reason: text);
       }
     });
+
+    test('reads a Windows file url only with forward slashes', () {
+      expect(
+        encodeUrl('file:///C:/Users/a b/a.json'),
+        'file:///C:/Users/a%20b/a.json',
+      );
+      // A Windows path after `file://` puts the backslashes in the port of
+      // the host C.
+      expect(encodeUrl(r'file://C:\Users\a b\a.json'), isNull);
+    });
   });
 
   group('normalizeSource', () {
