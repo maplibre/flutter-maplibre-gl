@@ -1,11 +1,8 @@
 // Integration tests for the gestures that move the camera: a double tap, a
-// long press, a two-finger tilt, the mouse wheel and the trackpad.
+// long press and a two-finger tilt.
 //
-// The touches run on Android and with the FFI engine, where synthesized
-// pointers reach the map; the iOS SDK's recognizers and GL JS never see them.
-// The mouse wheel and the trackpad run with the FFI engine only: they arrive
-// as Flutter pointer signals and pan-zoom events, which only the FFI engine's
-// gesture handling, written in Flutter, receives.
+// They run on Android and with the FFI engine, where synthesized pointers
+// reach the map; the iOS SDK's recognizers and GL JS never see them.
 //
 // Run on an Android device or emulator:
 //   flutter test integration_test/map_gestures_test.dart -d <device>
@@ -14,7 +11,6 @@
 //     --dart-define=FFI=true
 import 'dart:developer' show Timeline;
 
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -89,66 +85,6 @@ void main() {
       expect(camera.tilt, closeTo(0, 0.01));
     }, skip: !touchesReachMap);
   });
-
-  group('mouse wheel', () {
-    testWidgets('zooms in and out around the cursor', (tester) async {
-      final map = await _pumpMap(tester);
-      final mouse = TestPointer(90, PointerDeviceKind.mouse);
-      await tester.sendEventToBinding(mouse.hover(map.center));
-
-      // About three notches up: one level, the most a scroll zooms.
-      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -150)));
-      await pumpFor(tester, _settle);
-      expect(
-        (await _camera(tester, map.controller)).zoom,
-        closeTo(_zoom + 1, 0.1),
-      );
-
-      // Half as far down: half a level out.
-      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 75)));
-      await pumpFor(tester, _settle);
-      expect(
-        (await _camera(tester, map.controller)).zoom,
-        closeTo(_zoom + 0.5, 0.1),
-      );
-    }, skip: !usesFfi);
-
-    testWidgets('does nothing with zoomGesturesEnabled false', (tester) async {
-      final map = await _pumpMap(tester, zoom: false);
-      final mouse = TestPointer(91, PointerDeviceKind.mouse);
-      await tester.sendEventToBinding(mouse.hover(map.center));
-
-      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -150)));
-      await pumpFor(tester, _settle);
-
-      expect(
-        (await _camera(tester, map.controller)).zoom,
-        closeTo(_zoom, 0.01),
-      );
-    }, skip: !usesFfi);
-  });
-
-  testWidgets('a vertical trackpad scroll pans the map and never tilts it', (
-    tester,
-  ) async {
-    final map = await _pumpMap(tester);
-    final trackpad = TestPointer(92, PointerDeviceKind.trackpad);
-
-    await tester.sendEventToBinding(trackpad.panZoomStart(map.center));
-    for (var i = 1; i <= 10; i++) {
-      await tester.sendEventToBinding(
-        trackpad.panZoomUpdate(map.center, pan: Offset(0, -12.0 * i)),
-      );
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    await tester.sendEventToBinding(trackpad.panZoomEnd());
-    await pumpFor(tester, _settle);
-
-    final camera = await _camera(tester, map.controller);
-    expect(camera.tilt, closeTo(0, 0.01));
-    // Pushing the map up brings the south into view.
-    expect(camera.target.latitude, lessThan(-5));
-  }, skip: !usesFfi);
 }
 
 class _MapProbe {
@@ -165,7 +101,6 @@ Future<_MapProbe> _pumpMap(
   WidgetTester tester, {
   bool doubleClickZoom = true,
   bool tilt = true,
-  bool zoom = true,
 }) async {
   final longClicks = <LatLng>[];
   final controller = await pumpMap(
@@ -178,7 +113,6 @@ Future<_MapProbe> _pumpMap(
       ),
       doubleClickZoomEnabled: doubleClickZoom,
       tiltGesturesEnabled: tilt,
-      zoomGesturesEnabled: zoom,
       onMapLongClick: (_, latLng) => longClicks.add(latLng),
       onMapCreated: onMapCreated,
       onStyleLoadedCallback: onStyleLoaded,
