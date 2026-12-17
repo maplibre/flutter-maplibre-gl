@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/features/feature_codec.dart';
 import 'package:maplibre_gl_native/src/features/image_codec.dart';
 import 'package:maplibre_gl_native/src/native_runtimes.dart';
@@ -81,10 +82,9 @@ Future<Uint8List> renderSnapshot({
   // The shared database and headers, as MapLibre Android's snapshotter.
   final runtime = await NativeRuntimes.create();
   mln.MapHandle? map;
-  mln.RenderSessionHandle? session;
   try {
     final created = map = runtime.createMap(
-      mln.MapOptions(
+      mln.MapCreateOptions(
         initialExtent: mln.LogicalExtent(
           width: width,
           height: height,
@@ -95,28 +95,29 @@ Future<Uint8List> renderSnapshot({
     );
     await created.ready;
     if (!isCurrent()) throw const _Cancelled();
-    if (style.url case final url?) {
-      created.discarding.setStyleUrl(url);
-    } else {
-      created.discarding.setStyleJson(style.json);
-    }
-    created.discarding.updateCamera(mln.CameraUpdate(camera: camera));
-    final attached = session = created.attach(
+    created.discarding
+      ..setStyle(
+        switch (style.url) {
+          final url? => mln.JsonDocument.url(url),
+          null => mln.JsonDocument.text(style.json),
+        },
+      )
+      // The camera keeps to the limits the interactive map has.
+      ..setOptions(CameraCodec.sdkCameraSettings)
+      ..updateCamera(mln.CameraUpdate(camera: camera));
+    await created.attachTarget(
       mln.RenderTarget.offscreen(
         mln.OffscreenTarget(
           logicalSize: mln.LogicalSize(width: width, height: height),
         ),
       ),
-      const mln.RenderSessionAttachOptions(
-        driver: mln.RenderDriverKind.coreWorker,
-      ),
+      const mln.RenderAttachOptions(driver: mln.RenderDriverKind.coreWorker),
       device: NativePlatform.current.device,
     );
-    await attached.ready;
     if (!isCurrent()) throw const _Cancelled();
     await created.requestStillImage();
     if (!isCurrent()) throw const _Cancelled();
-    final image = await attached.readTexture();
+    final image = await created.readTexture();
     if (!isCurrent()) throw const _Cancelled();
     return await encodePng(
       image.data,
@@ -136,17 +137,13 @@ Future<Uint8List> renderSnapshot({
       },
     );
   } finally {
-    await _release(runtime, map, session);
+    await _release(runtime, map);
   }
 }
 
-Future<void> _release(
-  mln.RuntimeHandle runtime,
-  mln.MapHandle? map,
-  mln.RenderSessionHandle? session,
-) async {
+/// Releases [map], which detaches its target, then [runtime].
+Future<void> _release(mln.RuntimeHandle runtime, mln.MapHandle? map) async {
   try {
-    await session?.release();
     await map?.release();
     await NativeRuntimes.release(runtime);
   } on Exception catch (error) {

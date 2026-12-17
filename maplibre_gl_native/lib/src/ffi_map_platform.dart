@@ -76,9 +76,8 @@ class FfiMapPlatform extends MapLibrePlatform
     follow: _follow,
   );
 
-  /// The view of the frame on screen, and its projection once asked for.
+  /// The view of the frame on screen.
   mln.MapView? _shownView;
-  mln.MapProjectionHandle? _projection;
 
   var _trackCameraPosition = false;
   var _gestureMoving = false;
@@ -249,8 +248,8 @@ class FfiMapPlatform extends MapLibrePlatform
       minZoom = (min as num?)?.toDouble() ?? 0;
       maxZoom = (max as num?)?.toDouble() ?? 25.5;
     }
-    map.discarding.setBounds(
-      mln.BoundOptions(
+    map.discarding.setOptions(
+      mln.MapOptions(
         bounds: bounds,
         unbounded: unbounded,
         minZoom: minZoom,
@@ -304,11 +303,11 @@ class FfiMapPlatform extends MapLibrePlatform
     _styleRejected = false;
     final trimmed = style.trimLeft();
     if (!trimmed.startsWith('{')) {
-      map.discarding.setStyleUrl(style);
+      map.discarding.setStyle(mln.JsonDocument.url(style));
       return;
     }
     try {
-      await map.setStyleJson(jsonDecode(trimmed));
+      await map.setStyle(mln.JsonDocument.text(jsonDecode(trimmed)));
     } on FormatException {
       _styleRejected = true;
     } on mln.MaplibreException catch (error) {
@@ -340,7 +339,7 @@ class FfiMapPlatform extends MapLibrePlatform
     final renderer = await _ready.future;
     _checkStyleKept();
     final sources = await renderer.map.listStyleSources();
-    return [for (final source in sources) source.id];
+    return [if (sources case final Map<String, Object?> byId) ...byId.keys];
   }
 
   /// Answers STYLE_NOT_READY after a style the map refused: the layers and
@@ -382,8 +381,12 @@ class FfiMapPlatform extends MapLibrePlatform
     final sources = await renderer.map.listStyleSources();
     if (_disposed) return;
     final list = [
-      for (final source in sources)
-        if (source.attribution.isNotEmpty) source.attribution,
+      if (sources case final Map<String, Object?> byId)
+        for (final source in byId.values)
+          if (source case {
+            'attribution': final String attribution,
+          } when attribution.isNotEmpty)
+            attribution,
     ];
     if (!listEquals(list, attributions.value)) attributions.value = list;
   }
@@ -402,8 +405,6 @@ class FfiMapPlatform extends MapLibrePlatform
   void _onFrame(mln.RenderFrameResult frame) {
     if (_disposed) return;
     _shownView = frame.view;
-    _projection?.release();
-    _projection = null;
     final camera = frame.view.camera;
     if (camera == shownCamera.value) return;
     // The camera moves from the one the map first showed.
@@ -533,8 +534,16 @@ class FfiMapPlatform extends MapLibrePlatform
   Future<mln.MapHandle> get sizedMap =>
       _whenSized((renderer) async => renderer.map, readsCamera: true);
 
+  /// The view of the frame on screen, or the map's latest view before the
+  /// first frame: what a tap or the puck lands on.
   @override
-  mln.MapProjectionHandle shownProjection() => _projectionOf();
+  ViewConverter shownView() {
+    final renderer = _renderer;
+    if (renderer == null) {
+      throw StateError('maplibre_gl_native: the map is not created yet.');
+    }
+    return ViewConverter(renderer.map, _shownView);
+  }
 
   @override
   ({double width, double height}) get viewSize {
@@ -552,44 +561,26 @@ class FfiMapPlatform extends MapLibrePlatform
   final Set<String> interactiveLayerIds = {};
 
   @override
-  mln.RenderSessionHandle? get renderSession => _renderer?.session;
+  mln.MapHandle? get renderedMap => _renderer?.renderedMap;
 
   @override
   Map<String, dynamic> pointEvent(Offset point) => {
     'point': Point<double>(point.dx, point.dy),
     'latLng': CameraCodec.fromLatLng(
-      _projectionOf().latLngForPixel(mln.ScreenPoint(x: point.dx, y: point.dy)),
+      shownView().latLngAt(mln.ScreenPoint(x: point.dx, y: point.dy)),
     ),
   };
 
   // Camera -------------------------------------------------------------------
 
-  /// Runs [read] with a projection of the map's current view, which a camera
-  /// call shows as soon as it completes, before a frame draws it, as the
-  /// SDKs answer.
-  T _withCurrentProjection<T>(T Function(mln.MapProjectionHandle) read) {
+  /// The map's current view, which a camera call shows as soon as it
+  /// completes, before a frame draws it, as the SDKs answer.
+  ViewConverter _currentView() {
     final renderer = _renderer;
     if (renderer == null) {
       throw StateError('maplibre_gl_native: the map is not created yet.');
     }
-    final projection = renderer.map.projectionCreate();
-    try {
-      return read(projection);
-    } finally {
-      projection.release();
-    }
-  }
-
-  /// The projection of the frame on screen, or of the map's latest view
-  /// before the first frame: what a tap or the puck lands on.
-  mln.MapProjectionHandle _projectionOf() {
-    final renderer = _renderer;
-    if (renderer == null) {
-      throw StateError('maplibre_gl_native: the map is not created yet.');
-    }
-    return _projection ??= renderer.map.projectionCreate(
-      view: _shownView ?? renderer.map.getSnapshot().view,
-    );
+    return ViewConverter(renderer.map);
   }
 
   Future<mln.CameraOptions> _target(
@@ -607,69 +598,72 @@ class FfiMapPlatform extends MapLibrePlatform
       viewCenter: mln.ScreenPoint(x: extent.width / 2, y: extent.height / 2),
       fitBounds: (bounds, padding) async =>
           _fitBounds(renderer, await camera(), bounds, padding),
-      latLngAt: (point) => _withCurrentProjection(
-        (projection) => projection.latLngForPixel(point),
-      ),
+      latLngAt: (point) => _currentView().latLngAt(point),
     );
   }
 
   /// The camera that shows [bounds] in the area that [padding] and the
   /// content insets leave, as on Android and iOS. The padding lasts for this
-  /// move only: the camera keeps the content insets as its padding.
+  /// move only: the camera keeps its center in the middle of the insets'
+  /// area.
   Future<mln.CameraOptions> _fitBounds(
     MapRenderer renderer,
     mln.Camera current,
     mln.LatLngBounds bounds,
     mln.EdgeInsets padding,
   ) async {
-    final insets = current.padding;
-    final total = mln.EdgeInsets(
-      top: insets.top + padding.top,
-      left: insets.left + padding.left,
-      bottom: insets.bottom + padding.bottom,
-      right: insets.right + padding.right,
+    final view = renderer.map.getSnapshot().view;
+    final insets = view.viewport.padding;
+    final width = view.extent.width - insets.left - insets.right;
+    final height = view.extent.height - insets.top - insets.bottom;
+    // The middle of the frame that the padding leaves, as a fraction of the
+    // insets' area. A frame with no room fails the fit.
+    final focus = mln.Focus(
+      x: width > 0
+          ? (padding.left + (width - padding.left - padding.right) / 2) / width
+          : 0.5,
+      y: height > 0
+          ? (padding.top + (height - padding.top - padding.bottom) / 2) / height
+          : 0.5,
     );
-    final fitted = await renderer.map.cameraForLatLngBounds(
-      bounds,
+    final fitted = await renderer.map.cameraForArea(
+      mln.CameraFitArea.bounds(bounds),
       fitOptions: mln.CameraFitOptions(
-        padding: total,
+        margin: padding,
+        focus: focus,
         bearing: current.bearing,
         pitch: current.pitch,
       ),
     );
-    // The fitted camera has the bounds in the middle of the padded area. The
-    // same view with the insets as padding has at its center the point in
-    // the middle of the insets' area.
-    final extent = renderer.extent;
-    final projection = renderer.map.projectionCreate(
-      view: renderer.map.getSnapshot().view,
-    );
-    try {
-      projection.setCamera(
-        mln.CameraOptions(
-          center: fitted.center,
-          padding: total,
-          zoom: fitted.zoom,
-          bearing: current.bearing,
-          pitch: current.pitch,
-        ),
-      );
-      return mln.CameraOptions(
-        center: projection.latLngForPixel(
-          mln.ScreenPoint(
-            x: insets.left + (extent.width - insets.left - insets.right) / 2,
-            y: insets.top + (extent.height - insets.top - insets.bottom) / 2,
-          ),
-        ),
-        padding: insets,
+    // The fitted camera draws the bounds' middle at the frame's middle. The
+    // same picture with the center in the middle of the insets' area has
+    // there the location drawn at that point.
+    final fittedView = view.copyWith(
+      camera: view.camera.copyWith(
+        center: fitted.center,
+        focus: focus,
         zoom: fitted.zoom,
         bearing: current.bearing,
         pitch: current.pitch,
-      );
-    } finally {
-      projection.release();
-    }
+      ),
+    );
+    final center = ViewConverter(renderer.map, fittedView).latLngAt(
+      mln.ScreenPoint(
+        x: insets.left + width / 2,
+        y: insets.top + height / 2,
+      ),
+    );
+    return mln.CameraOptions(
+      center: center,
+      focus: _middle,
+      zoom: fitted.zoom,
+      bearing: current.bearing,
+      pitch: current.pitch,
+    );
   }
+
+  /// The camera's focus: its center in the middle of the insets' area.
+  static const _middle = mln.Focus(x: 0.5, y: 0.5);
 
   /// Moves the camera, and answers true once it arrives or false when
   /// another move cuts it short, as the Android and iOS SDKs do.
@@ -726,7 +720,17 @@ class FfiMapPlatform extends MapLibrePlatform
     Duration? duration,
     CameraAnimationInterpolation? interpolation,
   }) async {
-    final camera = await _target(renderer, update);
+    var camera = await _target(renderer, update);
+    if (camera.center case final center?) {
+      // The engine keeps the copy of the world a center is in. The SDKs move
+      // to the copy nearest the camera, so a move takes the shortest way.
+      final from = renderer.map.getSnapshot().view.camera.center.longitude;
+      camera = camera.copyWith(
+        center: center.copyWith(
+          longitude: CameraCodec.nearestLongitude(center.longitude, from),
+        ),
+      );
+    }
     if (mode == mln.CameraUpdateMode.jump) {
       await renderer.map.updateCamera(mln.CameraUpdate(camera: camera));
       return (ended: Future.value(true));
@@ -802,14 +806,12 @@ class FfiMapPlatform extends MapLibrePlatform
     );
     final width = renderer.extent.width.toDouble();
     final height = renderer.extent.height.toDouble();
-    final corners = _withCurrentProjection(
-      (projection) => projection.latLngsForPixels([
-        const mln.ScreenPoint(),
-        mln.ScreenPoint(x: width),
-        mln.ScreenPoint(y: height),
-        mln.ScreenPoint(x: width, y: height),
-      ]),
-    );
+    final corners = _currentView().latLngsAt([
+      const mln.ScreenPoint(),
+      mln.ScreenPoint(x: width),
+      mln.ScreenPoint(y: height),
+      mln.ScreenPoint(x: width, y: height),
+    ]);
     double min(Iterable<double> v) => v.reduce((a, b) => a < b ? a : b);
     double max(Iterable<double> v) => v.reduce((a, b) => a > b ? a : b);
     final lats = corners.map((c) => c.latitude);
@@ -881,11 +883,9 @@ class FfiMapPlatform extends MapLibrePlatform
         message: CameraCodec.nonFiniteCoordinates,
       );
     }
-    final points = _withCurrentProjection(
-      (projection) => projection.pixelsForLatLngs(
-        [for (final l in list) CameraCodec.latLng(l)],
-      ),
-    );
+    final points = _currentView().pointsOf([
+      for (final l in list) CameraCodec.latLng(l),
+    ]);
     return [for (final p in points) Point<num>(p.x, p.y)];
   }
 
@@ -901,18 +901,14 @@ class FfiMapPlatform extends MapLibrePlatform
       );
     }
     return CameraCodec.fromLatLng(
-      _withCurrentProjection(
-        (projection) => projection.latLngForPixel(mln.ScreenPoint(x: x, y: y)),
-      ),
+      _currentView().latLngAt(mln.ScreenPoint(x: x, y: y)),
     );
   }
 
   @override
   Future<double> getMetersPerPixelAtLatitude(double latitude) async {
     await _whenSized((renderer) async => renderer, readsCamera: true);
-    return _withCurrentProjection(
-      (projection) => projection.metersPerPixelAtLatitude(latitude),
-    );
+    return _currentView().metersPerPixelAtLatitude(latitude);
   }
 
   // User location ------------------------------------------------------------
@@ -937,7 +933,15 @@ class FfiMapPlatform extends MapLibrePlatform
           mln.CameraUpdate(
             mode: mln.CameraUpdateMode.ease,
             camera: mln.CameraOptions(
-              center: CameraCodec.latLng(location.position),
+              // The copy of the world nearest the camera, so the camera
+              // doesn't go round the world at the antimeridian.
+              center: mln.LatLng(
+                latitude: location.position.latitude,
+                longitude: CameraCodec.nearestLongitude(
+                  location.position.longitude,
+                  renderer.map.getSnapshot().view.camera.center.longitude,
+                ),
+              ),
               bearing: bearing,
             ),
             animation: glide == null
@@ -1018,12 +1022,13 @@ class FfiMapPlatform extends MapLibrePlatform
   @override
   Future<bool> getTelemetryEnabled() async => false;
 
-  /// Takes the network back after `setOffline(true)`, as Android does.
+  /// Takes the network back after `setOffline(true)`, as Android does: the
+  /// network counts as reachable until `setOffline` changes it again.
   @override
   Future<void> forceOnlineMode() async =>
-      mln.setNetworkStatus(mln.NetworkStatus.online);
+      mln.setNetworkMode(mln.NetworkMode.online);
 
-  /// Sets the camera padding that moves the map's center, as the SDKs do.
+  /// Sets the map padding that moves the map's center, as the SDKs do.
   @override
   Future<void> updateContentInsets(EdgeInsets insets, bool animated) {
     final padding = mln.EdgeInsets(
@@ -1033,15 +1038,24 @@ class FfiMapPlatform extends MapLibrePlatform
       right: insets.right,
     );
     return _whenSized((renderer) async {
-      // New insets stop the move under way, as on Android and iOS, even when
-      // they jump: a jump that sets only the padding lets a flight go on.
-      await renderer.map.cancelCameraTransitions();
-      await renderer.map.updateCamera(
+      final map = renderer.map;
+      // New insets stop the move under way, as on Android and iOS. The map's
+      // padding alone would let it go on.
+      await map.cancelCameraTransitions();
+      if (!animated) {
+        await map.setOptions(mln.MapOptions(padding: padding));
+        return;
+      }
+      // The padding applies at once. Keeping the picture in place, then
+      // easing back to the center, slides the map as the SDKs animate it.
+      final center = map.getSnapshot().view.camera.center;
+      await map.setOptions(
+        mln.MapOptions(padding: padding, paddingKeep: mln.PaddingKeep.picture),
+      );
+      await map.updateCamera(
         mln.CameraUpdate(
-          mode: animated
-              ? mln.CameraUpdateMode.ease
-              : mln.CameraUpdateMode.jump,
-          camera: mln.CameraOptions(padding: padding),
+          mode: mln.CameraUpdateMode.ease,
+          camera: mln.CameraOptions(center: center),
         ),
       );
     });
@@ -1064,8 +1078,6 @@ class FfiMapPlatform extends MapLibrePlatform
     _idleTimer?.cancel();
     _lifecycle?.dispose();
     unawaited(_events.close());
-    _projection?.release();
-    _projection = null;
     shownCamera.dispose();
     gestureFlags.dispose();
     userLocation.dispose();
@@ -1178,7 +1190,7 @@ class _FfiMapViewState extends State<_FfiMapView> {
           LocationPuck(
             state: platform.userLocation,
             camera: platform.shownCamera,
-            projection: platform.shownProjection,
+            view: platform.shownView,
           ),
           ValueListenableBuilder(
             valueListenable: platform.attributions,

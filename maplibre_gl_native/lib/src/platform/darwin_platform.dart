@@ -30,7 +30,7 @@ final class DarwinPlatform implements NativePlatform {
   @override
   late final String databasePath = IosPlugin.databasePath();
 
-  /// Null: a session attached without a device renders through Metal on a
+  /// Null: a target attached without a device renders through Metal on a
   /// device of its own, also an offscreen snapshot.
   @override
   GpuDeviceHandle? get device => null;
@@ -77,7 +77,7 @@ final class HeldFrames<F> {
   }
 }
 
-/// Renders on the session's core worker through Metal into a ring of
+/// Renders on the map's core worker through Metal into a ring of
 /// [ringSlotCount] BGRA8 IOSurfaces that the C library allocates and exports.
 /// Flutter samples the surface of the frame on screen directly, without a
 /// copy, so that frame stays acquired, and a frame it replaced is released
@@ -91,7 +91,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   /// Whether [_textureId] is registered with Flutter.
   var _registered = true;
 
-  /// The number of the session's current ring, so the plugin knows when the
+  /// The number of the map's current ring, so the plugin knows when the
   /// surfaces of a slot change: each attach and each resize makes a new one.
   var _ring = 0;
 
@@ -107,13 +107,13 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   int get textureId => _textureId;
 
   @override
-  RenderSessionHandle attach(
+  Future<void> attach(
     MapHandle map,
     LogicalExtent extent,
-    RenderSessionAttachOptions options,
+    RenderAttachOptions options,
   ) {
     _ring++;
-    return map.attach(
+    return map.attachTarget(
       RenderTarget.exportedRing(
         ExportedRingTarget(
           logicalSize: logicalSize(extent),
@@ -128,32 +128,35 @@ final class _IoSurfaceRingTarget extends FrameTarget {
     );
   }
 
-  /// The session resizes only while it holds no frame, so the held frames go
-  /// first. Flutter keeps showing the old ring's surface, which its pixel
-  /// buffer retains, until a frame of the new ring arrives.
+  /// The held frames go first, so the ring's textures are free to replace.
+  /// Flutter keeps showing the old ring's surface, which its pixel buffer
+  /// retains, until a frame of the new ring arrives.
   @override
-  Future<void> resize(RenderSessionHandle session, LogicalExtent extent) async {
+  Future<void> resize(MapHandle map, LogicalExtent extent) async {
     _stopRecycler();
     _held.releaseAll();
-    await session.resize(extent);
+    await map.resize(extent);
     _ring++;
   }
 
   @override
-  Future<bool> present(RenderSessionHandle session) async {
+  Future<bool> present(MapHandle map) async {
     _releaseFree();
-    final frame = session.acquireFrame();
+    final frame = map.acquireFrame();
     if (frame == null) return false;
     final int slot;
     try {
-      slot = frame.withIoSurface((view) {
+      slot = frame.getInfo().slot;
+      frame.withTexture(AcquiredFrameTextureKind.ioSurface, (texture) {
+        if (texture is! ScopedAcquiredFrameTextureIoSurface) {
+          throw StateError('The frame has no IOSurface.');
+        }
         IosPlugin.presentTexture(
           _textureId,
           ring: _ring,
-          slot: view.slot,
-          surface: view.surface.address,
+          slot: slot,
+          surface: texture.value.surface.address,
         );
-        return view.slot;
       });
     } on Object {
       frame.release(const GpuSync());
@@ -184,7 +187,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   }
 
   @override
-  Future<void> beforeRelease(RenderSessionHandle session) async {
+  Future<void> beforeDetach(MapHandle map) async {
     _stopRecycler();
     _held.releaseAll();
   }
@@ -196,7 +199,7 @@ final class _IoSurfaceRingTarget extends FrameTarget {
   @override
   void releaseTexture() => _disposeTexture();
 
-  /// Registers a new texture for the next session.
+  /// Registers a new texture for the next target.
   @override
   void restoreTexture() {
     if (_registered) return;

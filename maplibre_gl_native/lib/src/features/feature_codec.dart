@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
 /// The error codes and messages of the feature calls, as the Android backend
 /// answers them (see `StyleChecks.java` and `MapLibreMapController.java`).
@@ -70,7 +69,7 @@ abstract final class FeatureErrors {
 
   static PlatformException featureStateSourceType(
     String sourceId,
-    mln.StyleSourceType type,
+    Object? type,
   ) => PlatformException(
     code: unsupportedSourceType,
     message:
@@ -113,17 +112,15 @@ abstract final class FeatureErrors {
             'This usually means the source is no longer attached to the map.',
       );
 
-  /// The name Android gives a source of [type] in its messages: the class of
-  /// the SDK's source object.
-  static String sourceClassName(mln.StyleSourceType type) => switch (type) {
-    mln.StyleSourceType.vector => 'VectorSource',
-    mln.StyleSourceType.raster => 'RasterSource',
-    mln.StyleSourceType.rasterDem => 'RasterDemSource',
-    mln.StyleSourceType.geoJson => 'GeoJsonSource',
-    mln.StyleSourceType.image => 'ImageSource',
-    mln.StyleSourceType.video => 'VideoSource',
-    mln.StyleSourceType.customGeometry => 'CustomGeometrySource',
-    mln.StyleSourceType.customVector => 'CustomVectorSource',
+  /// The name Android gives a source of style-spec [type] in its messages:
+  /// the class of the SDK's source object.
+  static String sourceClassName(Object? type) => switch (type) {
+    'vector' => 'VectorSource',
+    'raster' => 'RasterSource',
+    'raster-dem' => 'RasterDemSource',
+    'geojson' => 'GeoJsonSource',
+    'image' => 'ImageSource',
+    'video' => 'VideoSource',
     _ => 'Source',
   };
 }

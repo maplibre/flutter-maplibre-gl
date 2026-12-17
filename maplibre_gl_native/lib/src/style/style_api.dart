@@ -55,10 +55,13 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
   }) => _run([CallOrder.source(sourceId)], () async {
     final data = GeoJsonData.source(sourceId, geojson, generateIds: false);
     final map = await _map();
-    final existing = map.getStyleSource(sourceId);
+    final existing = map.getStyleSourceJson(sourceId);
     await _requireLoaded(map, [existing]);
     if (await existing != null) throw StyleErrors.sourceExists(sourceId);
-    await _addingSource(sourceId, map.addGeoJsonSource(sourceId));
+    await _addingSource(
+      sourceId,
+      map.addStyleSourceJson(sourceId, const {'type': 'geojson'}),
+    );
     _forgetSource(sourceId);
     _sourceData[sourceId] = data;
     await _setData(map, sourceId, data);
@@ -117,7 +120,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
       }
       final map = await _map();
       try {
-        await map.setGeoJsonSourceData(id, geojson);
+        await map.setGeoJsonSourceData(id, mln.JsonDocument.text(geojson));
       } on mln.MaplibreException catch (error) {
         // Newer data replaced this data before it was ready.
         if (error.status != mln.Status.cancelled) return false;
@@ -135,7 +138,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     return _run([CallOrder.source(id)], () async {
       final map = await _map();
       try {
-        await map.setGeoJsonSourceUrl(id, encoded);
+        await map.setGeoJsonSourceData(id, mln.JsonDocument.url(encoded));
       } on mln.MaplibreException {
         return false;
       }
@@ -160,7 +163,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
           ? GeoJsonData.source(sourceId, data, generateIds: generateIds)
           : null;
       final map = await _map();
-      final existing = map.getStyleSource(sourceId);
+      final existing = map.getStyleSourceJson(sourceId);
       await _requireLoaded(map, [existing]);
       if (await existing != null) throw StyleErrors.sourceExists(sourceId);
       final source = StyleChecks.sourceJson(sourceId, json);
@@ -205,15 +208,31 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     LatLngQuad coordinates,
   ) => _run([CallOrder.source(imageSourceId)], () async {
     final map = await _map();
-    final existing = map.getStyleSource(imageSourceId);
+    final existing = map.getStyleSourceJson(imageSourceId);
     await _requireLoaded(map, [existing]);
     if (await existing != null) throw StyleErrors.sourceExists(imageSourceId);
     final corners = StyleChecks.corners(coordinates);
     final image =
         await decodeImage(bytes) ?? (throw StyleErrors.invalidImage());
+    // An image source without a url, which the image fills in the same
+    // frame.
     await _addingSource(
       imageSourceId,
-      map.addImageSourceImage(imageSourceId, corners, image),
+      _together(
+        map,
+        () => [
+          map.addStyleSourceJson(imageSourceId, {
+            'type': 'image',
+            'coordinates': [
+              for (final corner in corners) [corner.longitude, corner.latitude],
+            ],
+          }),
+          map.updateImageSource(
+            imageSourceId,
+            mln.ImageSourceOptions(image: image),
+          ),
+        ],
+      ),
     );
     _forgetSource(imageSourceId);
   });
@@ -225,9 +244,9 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     LatLngQuad? coordinates,
   ) => _run([CallOrder.source(imageSourceId)], () async {
     final map = await _map();
-    final info = map.getStyleSource(imageSourceId);
+    final info = styleSourceJson(map, imageSourceId);
     await _requireLoaded(map, [info]);
-    if ((await info)?.type != mln.StyleSourceType.image) {
+    if ((await info)?['type'] != 'image') {
       throw StyleErrors.imageSourceNotFound(imageSourceId);
     }
     final corners = coordinates == null
@@ -237,13 +256,10 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     final image = bytes == null
         ? null
         : await decodeImage(bytes) ?? (throw StyleErrors.invalidImage());
-    await _together(
-      map,
-      () => [
-        if (corners != null)
-          map.setImageSourceCoordinates(imageSourceId, corners),
-        if (image != null) map.setImageSourceImage(imageSourceId, image),
-      ],
+    if (corners == null && image == null) return;
+    await map.updateImageSource(
+      imageSourceId,
+      mln.ImageSourceOptions(coordinates: corners, image: image),
     );
   });
 
@@ -518,14 +534,14 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     ],
     () async {
       final map = await _map();
-      final layer = map.getStyleLayer(layerId);
+      final layer = map.getStyleLayerJson(layerId);
       final below = belowLayerId == null
           ? null
-          : map.getStyleLayer(belowLayerId);
+          : map.getStyleLayerJson(belowLayerId);
       await _requireLoaded(map, [layer, ?below]);
       final [found, belowFound] = await Future.wait([
         layer,
-        below ?? Future<mln.StyleLayerInfo?>.value(),
+        below ?? Future<Object?>.value(),
       ]);
       // Both layers are checked before anything moves.
       if (found == null) throw StyleErrors.layerNotFound(layerId);
@@ -543,7 +559,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     Map<String, dynamic> properties,
   ) => _run([CallOrder.layer(layerId)], () async {
     final map = await _map();
-    final layer = await _existingLayerJson(map, layerId);
+    final layer = await _existingLayer(map, layerId);
     final names = StyleChecks.knownProperties(
       '${layer['type']}',
       properties,
@@ -628,7 +644,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
   Future<dynamic> getFilter(String layerId) =>
       _run([CallOrder.layer(layerId)], () async {
         final map = await _map();
-        final layer = await _existingLayerJson(map, layerId);
+        final layer = await _existingLayer(map, layerId);
         if (!StyleChecks.isFilterable('${layer['type']}')) {
           throw StyleErrors.notFilterable(layerId);
         }
@@ -659,7 +675,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     final ids = layerIds.toSet().toList();
     return _run(ids.map(CallOrder.layer), () async {
       final map = await _map();
-      final layers = [for (final id in ids) map.getStyleLayer(id)];
+      final layers = [for (final id in ids) map.getStyleLayerJson(id)];
       await _requireLoaded(map, layers);
       final found = await Future.wait(layers);
       // Ids with no layer are skipped and returned, as on iOS and web.
@@ -687,12 +703,14 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
   Future<bool?> getLayerVisibility(String layerId) =>
       _run([CallOrder.layer(layerId)], () async {
         final map = await _map();
-        final layer = map.getStyleLayer(layerId);
+        final layer = map.getStyleLayerJson(layerId);
         await _requireLoaded(map, [layer]);
         // Null tells the caller there is no such layer.
-        final found = await layer;
-        if (found == null) return null;
-        return found.visibility != mln.StyleLayerVisibility.none;
+        return switch (await layer) {
+          null => null,
+          {'layout': {'visibility': 'none'}} => false,
+          _ => true,
+        };
       });
 
   @override
@@ -738,10 +756,10 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     String sourceId,
   ) => _run([CallOrder.source(sourceId)], () async {
     final map = await _map();
-    final info = map.getStyleSource(sourceId);
+    final info = styleSourceJson(map, sourceId);
     final style = map.getLoadedStyleJson();
     await _requireLoaded(map, [info, style]);
-    final [found as mln.StyleSourceInfo?, loaded] = await Future.wait([
+    final [found as Map<String, Object?>?, loaded] = await Future.wait([
       info,
       style,
     ]);
@@ -753,20 +771,21 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
         sources[sourceId] as Map?,
       _ => null,
     };
-    final type = StyleChecks.sourceTypeName(found.type);
+    final type = StyleChecks.sourceTypeName(found['type']);
+    String? text(String key) => switch (found[key]) {
+      final String value when value.isNotEmpty => value,
+      _ => null,
+    };
     if (type == 'image') {
-      List<mln.LatLng>? corners;
-      try {
-        corners = await map.getImageSourceCoordinates(sourceId);
-      } on mln.MaplibreException {
-        corners = null;
-      }
+      // The source's JSON holds its corners as they are now.
       return shapeStyleProperties({
         'type': 'image',
-        if (found.url.isNotEmpty) 'url': found.url,
-        if (corners != null && corners.length == 4)
+        'url': ?text('url'),
+        if (found['coordinates'] case final List<Object?> corners
+            when corners.length == 4)
           'coordinates': [
-            for (final corner in corners) [corner.longitude, corner.latitude],
+            for (final corner in corners)
+              [for (final value in corner! as List) (value as num).toDouble()],
           ]
         else if (entry?['coordinates'] case final Object coordinates)
           'coordinates': coordinates,
@@ -775,10 +794,13 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     if (entry != null) return shapeStyleProperties(entry);
     // A source added since reports its type, its url and attribution.
     if (type == null) return null;
+    // A GeoJSON source's JSON holds its data only when that is a url.
+    final url = type == 'geojson' ? found['data'] : found['url'];
     return shapeStyleProperties({
       'type': type,
-      if (found.url.isNotEmpty) (type == 'geojson' ? 'data' : 'url'): found.url,
-      if (found.attribution.isNotEmpty) 'attribution': found.attribution,
+      if (url case final String url when url.isNotEmpty)
+        (type == 'geojson' ? 'data' : 'url'): url,
+      'attribution': ?text('attribution'),
     });
   });
 
@@ -996,20 +1018,9 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     }
   }
 
-  /// The layer [layerId], after STYLE_NOT_READY without a style and
-  /// LAYER_NOT_FOUND_ERROR without the layer.
-  Future<mln.StyleLayerInfo> _existingLayer(
-    mln.MapHandle map,
-    String layerId,
-  ) async {
-    final layer = map.getStyleLayer(layerId);
-    await _requireLoaded(map, [layer]);
-    return await layer ?? (throw StyleErrors.layerNotFound(layerId));
-  }
-
-  /// The style-spec JSON of the layer [layerId], after the errors of
-  /// [_existingLayer].
-  Future<Map<String, Object?>> _existingLayerJson(
+  /// The style-spec JSON of the layer [layerId], after STYLE_NOT_READY
+  /// without a style and LAYER_NOT_FOUND_ERROR without the layer.
+  Future<Map<String, Object?>> _existingLayer(
     mln.MapHandle map,
     String layerId,
   ) async {
@@ -1029,11 +1040,11 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     String methodName,
   ) async {
     final map = await _map();
-    final info = map.getStyleSource(sourceId);
+    final info = styleSourceJson(map, sourceId);
     await _requireLoaded(map, [info]);
     final source = await info;
     if (source == null) throw StyleErrors.sourceNotFound(sourceId);
-    if (source.type != mln.StyleSourceType.geoJson) {
+    if (source['type'] != 'geojson') {
       throw StyleErrors.notGeoJsonSource(sourceId, methodName);
     }
     return map;
@@ -1041,10 +1052,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
 
   /// Awaits [command], which adds the source [sourceId], and answers
   /// SOURCE_ALREADY_EXISTS when the id is taken.
-  Future<void> _addingSource(
-    String sourceId,
-    Future<mln.CommandCompletion> command,
-  ) async {
+  Future<void> _addingSource(String sourceId, Future<Object?> command) async {
     try {
       await command;
     } on mln.MaplibreException catch (error) {
@@ -1061,7 +1069,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     Object? data,
   ) async {
     try {
-      await map.setGeoJsonSourceData(sourceId, data);
+      await map.setGeoJsonSourceData(sourceId, mln.JsonDocument.text(data));
     } on mln.MaplibreException catch (error) {
       // Newer data replaced this data before it was ready.
       if (error.status == mln.Status.cancelled) return;
@@ -1098,9 +1106,11 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     bool interactive = false,
   }) => _run(CallOrder.layerAdd(sourceId, layerId, belowLayerId), () async {
     final map = await _map();
-    final existing = map.getStyleLayer(layerId);
-    final source = sourceId == null ? null : map.getStyleSource(sourceId);
-    final below = belowLayerId == null ? null : map.getStyleLayer(belowLayerId);
+    final existing = map.getStyleLayerJson(layerId);
+    final source = sourceId == null ? null : styleSourceJson(map, sourceId);
+    final below = belowLayerId == null
+        ? null
+        : map.getStyleLayerJson(belowLayerId);
     await _requireLoaded(map, [existing, ?source, ?below]);
     final [found, sourceInfo, belowFound] = await Future.wait<Object?>([
       existing,
@@ -1109,10 +1119,10 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     ]);
     if (found != null) throw StyleErrors.layerExists(layerId);
     if (sourceId != null) {
-      if (sourceInfo is! mln.StyleSourceInfo) {
+      if (sourceInfo is! Map<String, Object?>) {
         throw StyleErrors.sourceNotFound(sourceId);
       }
-      final sourceType = StyleChecks.sourceTypeName(sourceInfo.type);
+      final sourceType = StyleChecks.sourceTypeName(sourceInfo['type']);
       if (sourceType != null && !StyleChecks.canDraw(type, sourceType)) {
         throw StyleErrors.incompatibleSource(
           layerId,
@@ -1121,7 +1131,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
           sourceType,
         );
       }
-      if (sourceInfo.type == mln.StyleSourceType.vector &&
+      if (sourceType == 'vector' &&
           (sourceLayer == null || sourceLayer.isEmpty)) {
         throw StyleErrors.sourceLayerRequired(layerId, sourceId);
       }
@@ -1225,7 +1235,7 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
     Object? filter,
   ) async {
     final layer = await _existingLayer(map, layerId);
-    if (!StyleChecks.isFilterable(layer.type)) {
+    if (!StyleChecks.isFilterable('${layer['type']}')) {
       throw StyleErrors.notFilterable(layerId);
     }
     final reason =

@@ -132,23 +132,25 @@ Map<String, dynamic> decodeMetadata(Uint8List bytes) {
 /// box across the antimeridian becomes the box between its longitudes, as on
 /// Android. [LatLng] already clamps latitudes and wraps longitudes, so the
 /// bounds always fit the world, which Android checks.
-mln.OfflineTilePyramidRegionDefinition nativeDefinition(
+mln.OfflineRegionDefinition nativeDefinition(
   OfflineRegionDefinition definition,
   double pixelRatio,
 ) {
   final OfflineRegionDefinition(:bounds) = definition;
   final latitudes = [bounds.southwest.latitude, bounds.northeast.latitude];
   final longitudes = [bounds.southwest.longitude, bounds.northeast.longitude];
-  return mln.OfflineTilePyramidRegionDefinition(
+  return mln.OfflineRegionDefinition(
     styleUrl: definition.mapStyleUrl,
-    bounds: mln.LatLngBounds(
-      southwest: mln.LatLng(
-        latitude: latitudes.reduce(math.min),
-        longitude: longitudes.reduce(math.min),
-      ),
-      northeast: mln.LatLng(
-        latitude: latitudes.reduce(math.max),
-        longitude: longitudes.reduce(math.max),
+    shape: mln.OfflineRegionDefinitionShapeBounds(
+      mln.LatLngBounds(
+        southwest: mln.LatLng(
+          latitude: latitudes.reduce(math.min),
+          longitude: longitudes.reduce(math.min),
+        ),
+        northeast: mln.LatLng(
+          latitude: latitudes.reduce(math.max),
+          longitude: longitudes.reduce(math.max),
+        ),
       ),
     ),
     minZoom: definition.minZoom,
@@ -167,26 +169,22 @@ typedef _Area = ({
   bool includeIdeographs,
 });
 
-_Area _area(mln.OfflineRegionDefinition definition) => switch (definition) {
-  mln.OfflineRegionDefinitionTilePyramid(:final value) => (
-    styleUrl: value.styleUrl,
-    bounds: value.bounds,
-    minZoom: value.minZoom,
-    maxZoom: value.maxZoom,
-    includeIdeographs: value.includeIdeographs,
-  ),
-  // Android reports a geometry region by the bounds of its geometry.
-  mln.OfflineRegionDefinitionGeometry(:final value) => (
-    styleUrl: value.styleUrl,
-    bounds: geometryBounds(value.geometry),
-    minZoom: value.minZoom,
-    maxZoom: value.maxZoom,
-    includeIdeographs: value.includeIdeographs,
-  ),
-  mln.OfflineRegionDefinitionUnknown(:final tag) => throw StateError(
-    'Offline region definition type $tag is not supported.',
-  ),
-};
+_Area _area(mln.OfflineRegionDefinition definition) => (
+  styleUrl: definition.styleUrl,
+  bounds: switch (definition.shape) {
+    mln.OfflineRegionDefinitionShapeBounds(:final value) => value,
+    // Android reports a geometry region by the bounds of its geometry.
+    mln.OfflineRegionDefinitionShapeGeometry(:final value) => geometryBounds(
+      value,
+    ),
+    mln.OfflineRegionDefinitionShapeUnknown(:final tag) => throw StateError(
+      'Offline region definition type $tag is not supported.',
+    ),
+  },
+  minZoom: definition.minZoom,
+  maxZoom: definition.maxZoom,
+  includeIdeographs: definition.includeIdeographs,
+);
 
 /// The bounds of a GeoJSON [geometry], or empty bounds at 0, 0 when it has
 /// no position.
@@ -247,24 +245,34 @@ OfflineRegion regionFromNative(mln.OfflineRegionInfo info) {
 /// a download replaces a region.
 bool sameArea(
   mln.OfflineRegionDefinition existing,
-  mln.OfflineTilePyramidRegionDefinition wanted,
+  mln.OfflineRegionDefinition wanted,
 ) {
-  if (existing is mln.OfflineRegionDefinitionUnknown) return false;
+  if (existing.shape is mln.OfflineRegionDefinitionShapeUnknown) return false;
   final area = _area(existing);
+  final wantedArea = _area(wanted);
   // Coordinates and zooms may have gone through JSON, so they are compared
   // with a small tolerance, as on Android and iOS.
   bool close(double a, double b) => (a - b).abs() < 1e-9;
-  return area.styleUrl == wanted.styleUrl &&
-      area.includeIdeographs == wanted.includeIdeographs &&
-      close(area.minZoom, wanted.minZoom) &&
-      close(area.maxZoom, wanted.maxZoom) &&
-      close(area.bounds.northeast.latitude, wanted.bounds.northeast.latitude) &&
-      close(area.bounds.southwest.latitude, wanted.bounds.southwest.latitude) &&
+  return area.styleUrl == wantedArea.styleUrl &&
+      area.includeIdeographs == wantedArea.includeIdeographs &&
+      close(area.minZoom, wantedArea.minZoom) &&
+      close(area.maxZoom, wantedArea.maxZoom) &&
+      close(
+        area.bounds.northeast.latitude,
+        wantedArea.bounds.northeast.latitude,
+      ) &&
+      close(
+        area.bounds.southwest.latitude,
+        wantedArea.bounds.southwest.latitude,
+      ) &&
       close(
         area.bounds.northeast.longitude,
-        wanted.bounds.northeast.longitude,
+        wantedArea.bounds.northeast.longitude,
       ) &&
-      close(area.bounds.southwest.longitude, wanted.bounds.southwest.longitude);
+      close(
+        area.bounds.southwest.longitude,
+        wantedArea.bounds.southwest.longitude,
+      );
 }
 
 /// Whether [status] counts every resource the region needs, as Android's

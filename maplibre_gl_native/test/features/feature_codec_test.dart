@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_gl_native/src/features/feature_codec.dart';
-import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
 Matcher _platformError(String code, [String? message]) =>
     isA<PlatformException>()
@@ -168,7 +167,7 @@ void main() {
       ),
     );
     expect(
-      FeatureErrors.featureStateSourceType('s', mln.StyleSourceType.raster),
+      FeatureErrors.featureStateSourceType('s', 'raster'),
       _platformError(
         'UNSUPPORTED_SOURCE_TYPE',
         "Source 's' is a RasterSource. Feature state only applies to GeoJSON "

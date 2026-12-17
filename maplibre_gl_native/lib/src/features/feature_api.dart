@@ -12,6 +12,7 @@ import 'package:maplibre_gl_native/src/features/image_codec.dart';
 import 'package:maplibre_gl_native/src/features/polygon_hit_test.dart';
 import 'package:maplibre_gl_native/src/features/snapshot.dart';
 import 'package:maplibre_gl_native/src/map_host.dart';
+import 'package:maplibre_gl_native/src/style/style_checks.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
@@ -21,10 +22,10 @@ import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 /// Calls answer, and fail, as on the Android backend: same payloads, same
 /// `PlatformException` codes and messages.
 mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
-  /// The render session of the map, which feature queries read: null before
-  /// the map is created and while it sleeps. The platform overrides it; with
+  /// The map while it renders, which feature queries read: null before the
+  /// map is created and while it sleeps. The platform overrides it; with
   /// none, queries find nothing and taps only click the map.
-  mln.RenderSessionHandle? get renderSession => null;
+  mln.MapHandle? get renderedMap => null;
 
   var _dragEnabled = true;
   var _featureTapsTriggersMapClick = false;
@@ -158,9 +159,8 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     }
   }
 
-  mln.LatLng _latLngAt(Offset point) => shownProjection().latLngForPixel(
-    mln.ScreenPoint(x: point.dx, y: point.dy),
-  );
+  mln.LatLng _latLngAt(Offset point) =>
+      shownView().latLngAt(mln.ScreenPoint(x: point.dx, y: point.dy));
 
   /// The interactive feature under [point], as Android finds it, or null
   /// when there is none or the style is not loaded.
@@ -211,17 +211,17 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
         ),
       );
 
-  /// The features the render session drew in [geometry], shaped as Android
-  /// answers them. Nothing without a session.
+  /// The features the map drew in [geometry], shaped as Android answers
+  /// them. Nothing while the map does not render.
   Future<List<Map<String, dynamic>>> _renderedFeatures(
     mln.RenderedQueryGeometry geometry,
     _RenderedQuery filter,
   ) async {
-    final session = renderSession;
-    if (session == null) return [];
+    final rendered = renderedMap;
+    if (rendered == null) return [];
     final List<mln.RenderedFeature> features;
     try {
-      features = await session.queryRenderedFeatures(
+      features = await rendered.queryRenderedFeatures(
         geometry,
         options: mln.RenderedFeatureQueryOptions(
           // No layers queries them all, as on Android.
@@ -282,23 +282,23 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     final map = await readyMap;
     _checkStyle();
     final expression = queryFilter(filter);
-    final source = await map.getStyleSource(sourceId);
+    final source = await styleSourceJson(map, sourceId);
     final List<String>? sourceLayers;
-    switch (source?.type) {
-      case mln.StyleSourceType.geoJson || mln.StyleSourceType.customGeometry:
+    switch (source?['type']) {
+      case 'geojson':
         sourceLayers = null;
-      case mln.StyleSourceType.vector when sourceLayerId != null:
+      case 'vector' when sourceLayerId != null:
         sourceLayers = [sourceLayerId];
       default:
         // As on Android: no source, a vector source without a source layer,
         // or a source without features finds nothing.
         return [];
     }
-    final session = renderSession;
-    if (session == null) return [];
+    final rendered = renderedMap;
+    if (rendered == null) return [];
     final List<mln.SourceFeature> features;
     try {
-      features = await session.querySourceFeatures(
+      features = await rendered.querySourceFeatures(
         sourceId,
         options: mln.SourceFeatureQueryOptions(
           sourceLayerIds: sourceLayers,
@@ -315,24 +315,24 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
 
   // Clusters ------------------------------------------------------------------
 
-  /// The render session to read the cluster [clusterId] of [sourceId] from,
-  /// once the checks of Android passed: a loaded style, a GeoJSON source,
-  /// and a cluster with that id among the loaded tiles.
-  Future<mln.RenderSessionHandle> _clusterSession(
+  /// The map to read the cluster [clusterId] of [sourceId] from, once the
+  /// checks of Android passed: a loaded style, a GeoJSON source, and a
+  /// cluster with that id among the loaded tiles.
+  Future<mln.MapHandle> _clusterMap(
     String sourceId,
     int clusterId,
     String method,
   ) async {
     final map = await readyMap;
     _checkStyle();
-    final source = await map.getStyleSource(sourceId);
+    final source = await styleSourceJson(map, sourceId);
     if (source == null) throw FeatureErrors.noSource(sourceId);
-    if (source.type != mln.StyleSourceType.geoJson) {
+    if (source['type'] != 'geojson') {
       throw FeatureErrors.notGeoJson(sourceId, method);
     }
-    final session = renderSession;
-    if (session == null) throw FeatureErrors.noCluster(sourceId, clusterId);
-    final clusters = await session.querySourceFeatures(
+    final rendered = renderedMap;
+    if (rendered == null) throw FeatureErrors.noCluster(sourceId, clusterId);
+    final clusters = await rendered.querySourceFeatures(
       sourceId,
       options: mln.SourceFeatureQueryOptions(
         filter: [
@@ -343,7 +343,7 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
       ),
     );
     if (clusters.isEmpty) throw FeatureErrors.noCluster(sourceId, clusterId);
-    return session;
+    return rendered;
   }
 
   /// Runs a cluster read, answering `CLUSTER_NOT_FOUND` when the library
@@ -366,7 +366,7 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
 
   @override
   Future<int> getClusterExpansionZoom(String sourceId, int clusterId) async {
-    final session = await _clusterSession(
+    final map = await _clusterMap(
       sourceId,
       clusterId,
       'getClusterExpansionZoom',
@@ -374,7 +374,7 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     return _clusterRead(
       sourceId,
       clusterId,
-      () => session.getClusterExpansionZoom(sourceId, clusterId),
+      () => map.getClusterExpansionZoom(sourceId, clusterId),
     );
   }
 
@@ -383,16 +383,16 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     String sourceId,
     int clusterId,
   ) async {
-    final session = await _clusterSession(
-      sourceId,
-      clusterId,
-      'getClusterChildren',
-    );
+    final map = await _clusterMap(sourceId, clusterId, 'getClusterChildren');
     return featuresOfCollection(
       await _clusterRead(
         sourceId,
         clusterId,
-        () => session.getClusterChildren(sourceId, clusterId),
+        () => map.getClusterFeatures(
+          sourceId,
+          clusterId,
+          const mln.ClusterFeatureSelection.children(),
+        ),
       ),
     );
   }
@@ -404,16 +404,18 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     int limit = 10,
     int offset = 0,
   }) async {
-    final session = await _clusterSession(
-      sourceId,
-      clusterId,
-      'getClusterLeaves',
-    );
+    final map = await _clusterMap(sourceId, clusterId, 'getClusterLeaves');
     return featuresOfCollection(
       await _clusterRead(
         sourceId,
         clusterId,
-        () => session.getClusterLeaves(sourceId, clusterId, limit, offset),
+        () => map.getClusterFeatures(
+          sourceId,
+          clusterId,
+          mln.ClusterFeatureSelection.leaves(
+            mln.ClusterLeafPage(limit: limit, offset: offset),
+          ),
+        ),
       ),
     );
   }
@@ -435,24 +437,23 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
     String? stateKey,
   }) async {
     _checkStyle();
-    final source = await map.getStyleSource(sourceId);
+    final source = await styleSourceJson(map, sourceId);
     if (source == null) throw FeatureErrors.noSource(sourceId);
-    switch (source.type) {
-      case mln.StyleSourceType.vector:
+    final type = source['type'];
+    switch (type) {
+      case 'vector':
         if (sourceLayer == null) {
           throw FeatureErrors.featureStateSourceLayer(sourceId);
         }
-      case mln.StyleSourceType.geoJson:
+      case 'geojson':
         break;
       default:
-        throw FeatureErrors.featureStateSourceType(sourceId, source.type);
+        throw FeatureErrors.featureStateSourceType(sourceId, type);
     }
     return mln.FeatureStateSelector(
       sourceId: sourceId,
       // A GeoJSON source has no source layers, and Android ignores one.
-      sourceLayerId: source.type == mln.StyleSourceType.vector
-          ? sourceLayer!
-          : '',
+      sourceLayerId: type == 'vector' ? sourceLayer! : '',
       // Feature state is keyed by the id as text, as Android passes it.
       featureId: featureId == null
           ? null

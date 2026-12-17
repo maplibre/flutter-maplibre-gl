@@ -44,29 +44,29 @@ final class _WindowTarget extends FrameTarget {
       );
 
   @override
-  RenderSessionHandle attach(
+  Future<void> attach(
     MapHandle map,
     LogicalExtent extent,
-    RenderSessionAttachOptions options,
+    RenderAttachOptions options,
   ) => _texture.withWindow(
-    (window) => map.attach(
+    (window) => map.attachTarget(
       _target(extent, window),
       options,
       device: NativePlatform.current.device,
     ),
   );
 
-  /// Flutter may hand out a new Surface for the new size, which the session
+  /// Flutter may hand out a new Surface for the new size, which the map
   /// then moves to.
   @override
-  Future<void> resize(RenderSessionHandle session, LogicalExtent extent) async {
+  Future<void> resize(MapHandle map, LogicalExtent extent) async {
     final (width, height) = physicalSize(extent);
     if (_texture.resize(width, height)) {
       await _texture.withWindow(
-        (window) => session.setTarget(_target(extent, window)),
+        (window) => map.setTarget(_target(extent, window)),
       );
     } else {
-      await session.resize(extent);
+      await map.resize(extent);
     }
   }
 

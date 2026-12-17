@@ -26,6 +26,40 @@ OfflineRegionDefinition definition({
   includeIdeographs: includeIdeographs,
 );
 
+/// The bounds of a definition of a box.
+mln.LatLngBounds boundsOf(mln.OfflineRegionDefinition definition) =>
+    (definition.shape as mln.OfflineRegionDefinitionShapeBounds).value;
+
+/// [definition] with the given fields replaced. The library's definition
+/// has no `copyWith`, nor equality.
+mln.OfflineRegionDefinition copy(
+  mln.OfflineRegionDefinition definition, {
+  String? styleUrl,
+  double? minZoom,
+  double? maxZoom,
+  bool? includeIdeographs,
+  mln.LatLngBounds? bounds,
+}) => mln.OfflineRegionDefinition(
+  styleUrl: styleUrl ?? definition.styleUrl,
+  minZoom: minZoom ?? definition.minZoom,
+  maxZoom: maxZoom ?? definition.maxZoom,
+  pixelRatio: definition.pixelRatio,
+  includeIdeographs: includeIdeographs ?? definition.includeIdeographs,
+  shape: bounds == null
+      ? definition.shape
+      : mln.OfflineRegionDefinitionShapeBounds(bounds),
+);
+
+/// The fields of [definition], to compare.
+Object fields(mln.OfflineRegionDefinition definition) => (
+  styleUrl: definition.styleUrl,
+  bounds: boundsOf(definition),
+  minZoom: definition.minZoom,
+  maxZoom: definition.maxZoom,
+  pixelRatio: definition.pixelRatio,
+  includeIdeographs: definition.includeIdeographs,
+);
+
 void main() {
   group('checkRegionDefinition', () {
     test('accepts a downloadable definition', () {
@@ -119,33 +153,37 @@ void main() {
         2,
       );
       expect(
-        native,
-        const mln.OfflineTilePyramidRegionDefinition(
-          styleUrl: 'https://example.com/style.json',
-          bounds: mln.LatLngBounds(
-            southwest: mln.LatLng(latitude: 1, longitude: -170),
-            northeast: mln.LatLng(latitude: 3, longitude: 170),
+        fields(native),
+        fields(
+          const mln.OfflineRegionDefinition(
+            styleUrl: 'https://example.com/style.json',
+            shape: mln.OfflineRegionDefinitionShapeBounds(
+              mln.LatLngBounds(
+                southwest: mln.LatLng(latitude: 1, longitude: -170),
+                northeast: mln.LatLng(latitude: 3, longitude: 170),
+              ),
+            ),
+            maxZoom: 10,
+            pixelRatio: 2,
+            includeIdeographs: true,
           ),
-          maxZoom: 10,
-          pixelRatio: 2,
-          includeIdeographs: true,
         ),
       );
     });
   });
 
   group('regions', () {
-    const tilePyramid = mln.OfflineRegionDefinition.tilePyramid(
-      mln.OfflineTilePyramidRegionDefinition(
-        styleUrl: 'https://example.com/style.json',
-        bounds: mln.LatLngBounds(
+    const tilePyramid = mln.OfflineRegionDefinition(
+      styleUrl: 'https://example.com/style.json',
+      shape: mln.OfflineRegionDefinitionShapeBounds(
+        mln.LatLngBounds(
           southwest: mln.LatLng(latitude: 1, longitude: 2),
           northeast: mln.LatLng(latitude: 3, longitude: 4),
         ),
-        minZoom: 1,
-        maxZoom: 10,
-        pixelRatio: 2,
       ),
+      minZoom: 1,
+      maxZoom: 10,
+      pixelRatio: 2,
     );
 
     test('regionFromNative reads id, definition and metadata', () {
@@ -174,22 +212,20 @@ void main() {
       final region = regionFromNative(
         mln.OfflineRegionInfo(
           id: 1,
-          definition: const mln.OfflineRegionDefinition.geometry(
-            mln.OfflineGeometryRegionDefinition(
-              styleUrl: 'https://example.com/style.json',
-              geometry: {
-                'type': 'Polygon',
-                'coordinates': [
-                  [
-                    [10, 40],
-                    [12, 41],
-                    [11, 45],
-                    [10, 40],
-                  ],
+          definition: const mln.OfflineRegionDefinition(
+            styleUrl: 'https://example.com/style.json',
+            shape: mln.OfflineRegionDefinitionShapeGeometry({
+              'type': 'Polygon',
+              'coordinates': [
+                [
+                  [10, 40],
+                  [12, 41],
+                  [11, 45],
+                  [10, 40],
                 ],
-              },
-              maxZoom: 5,
-            ),
+              ],
+            }),
+            maxZoom: 5,
           ),
         ),
       );
@@ -204,29 +240,33 @@ void main() {
         1,
       );
       expect(sameArea(tilePyramid, wanted), isTrue);
-      final bounds = wanted.bounds;
+      final bounds = boundsOf(wanted);
       // Each differs from the stored area in one field only.
       final others = {
-        'includeIdeographs': wanted.copyWith(includeIdeographs: true),
-        'minZoom': wanted.copyWith(minZoom: 2),
-        'maxZoom': wanted.copyWith(maxZoom: 11),
-        'styleUrl': wanted.copyWith(styleUrl: 'https://other'),
-        'south': wanted.copyWith(
+        'includeIdeographs': copy(wanted, includeIdeographs: true),
+        'minZoom': copy(wanted, minZoom: 2),
+        'maxZoom': copy(wanted, maxZoom: 11),
+        'styleUrl': copy(wanted, styleUrl: 'https://other'),
+        'south': copy(
+          wanted,
           bounds: bounds.copyWith(
             southwest: bounds.southwest.copyWith(latitude: 0),
           ),
         ),
-        'west': wanted.copyWith(
+        'west': copy(
+          wanted,
           bounds: bounds.copyWith(
             southwest: bounds.southwest.copyWith(longitude: 1),
           ),
         ),
-        'north': wanted.copyWith(
+        'north': copy(
+          wanted,
           bounds: bounds.copyWith(
             northeast: bounds.northeast.copyWith(latitude: 5),
           ),
         ),
-        'east': wanted.copyWith(
+        'east': copy(
+          wanted,
           bounds: bounds.copyWith(
             northeast: bounds.northeast.copyWith(longitude: 6),
           ),

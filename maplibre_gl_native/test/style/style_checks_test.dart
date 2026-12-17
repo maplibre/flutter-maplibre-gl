@@ -226,12 +226,10 @@ void main() {
   });
 
   test('sourceTypeName names the style-spec types only', () {
-    expect(StyleChecks.sourceTypeName(mln.StyleSourceType.geoJson), 'geojson');
-    expect(
-      StyleChecks.sourceTypeName(mln.StyleSourceType.rasterDem),
-      'raster-dem',
-    );
-    expect(StyleChecks.sourceTypeName(mln.StyleSourceType.customVector), null);
+    expect(StyleChecks.sourceTypeName('geojson'), 'geojson');
+    expect(StyleChecks.sourceTypeName('raster-dem'), 'raster-dem');
+    expect(StyleChecks.sourceTypeName('org.example.custom'), null);
+    expect(StyleChecks.sourceTypeName(null), null);
   });
 
   test('canDraw pairs layers with the tiles their source makes', () {
