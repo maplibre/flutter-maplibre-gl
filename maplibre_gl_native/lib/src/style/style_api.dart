@@ -703,14 +703,17 @@ mixin FfiStyleApi on MapLibrePlatform implements FfiMapHost {
   Future<bool?> getLayerVisibility(String layerId) =>
       _run([CallOrder.layer(layerId)], () async {
         final map = await _map();
-        final layer = map.getStyleLayerJson(layerId);
-        await _requireLoaded(map, [layer]);
+        // The listing has the visibility evaluated, so one that a global
+        // state expression drives reads as it is now.
+        final layers = map.listStyleLayers();
+        await _requireLoaded(map, [layers]);
+        for (final layer in await layers) {
+          if (layer.id == layerId) {
+            return layer.visibility != mln.StyleLayerVisibility.none;
+          }
+        }
         // Null tells the caller there is no such layer.
-        return switch (await layer) {
-          null => null,
-          {'layout': {'visibility': 'none'}} => false,
-          _ => true,
-        };
+        return null;
       });
 
   @override
