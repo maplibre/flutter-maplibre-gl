@@ -98,6 +98,7 @@ class MapLibreMap extends StatefulWidget {
     this.panInertia = PanInertia.normal,
     this.featureTapsTriggersMapClick = false,
     this.symbolPlacementTransitionsEnabled = true,
+    this.tileZoomShift = 0,
     this.trackCameraPosition = false,
     this.myLocationEnabled = false,
     this.myLocationTrackingMode = MyLocationTrackingMode.none,
@@ -263,6 +264,34 @@ class MapLibreMap extends StatefulWidget {
   /// is kept across style changes. On web it sets the map's symbol fade
   /// duration to 0 while off.
   final bool symbolPlacementTransitionsEnabled;
+
+  /// How many zoom levels above its own zoom the map loads its tiles.
+  /// Defaults to 0.
+  ///
+  /// Vector tiles often hold small features, such as paths or house numbers,
+  /// only from a certain zoom on, and a style cannot show a feature its tile
+  /// does not hold. With a shift of 2, a map at zoom 12 loads the tiles of
+  /// zoom 14, so those features can show two zoom levels earlier.
+  ///
+  /// The shift applies to every tile source of the map, raster sources too.
+  /// The shifted zoom stays inside [minMaxZoomPreference], and a source loads
+  /// no tiles above its `maxzoom`.
+  ///
+  /// Each step up loads about 4 times as many tiles, so a positive shift
+  /// costs network, memory and rendering time. A negative shift loads fewer
+  /// and coarser tiles.
+  ///
+  /// The style still decides what is drawn. The `minzoom` and `maxzoom` of a
+  /// layer follow the camera. A filter is evaluated when a tile loads, so a
+  /// filter that uses `["zoom"]` sees the shifted zoom, also above the
+  /// `maxzoom` of the source.
+  ///
+  /// [MapLibreMapController.takeSnapshot] draws its image with a renderer of
+  /// its own, which has no shift.
+  ///
+  /// This is the `tileLodZoomShift` of MapLibre Native. Android and iOS only:
+  /// MapLibre GL JS has no such setting, so web ignores it.
+  final double tileZoomShift;
 
   /// Geographical bounding box for the camera target.
   ///
@@ -765,6 +794,7 @@ class MapLibreMapOptions {
     this.translucentTextureSurface,
     this.featureTapsTriggersMapClick,
     this.symbolPlacementTransitionsEnabled,
+    this.tileZoomShift,
   });
 
   MapLibreMapOptions.fromWidget(MapLibreMap map)
@@ -807,6 +837,7 @@ class MapLibreMapOptions {
         featureTapsTriggersMapClick: map.featureTapsTriggersMapClick,
         symbolPlacementTransitionsEnabled:
             map.symbolPlacementTransitionsEnabled,
+        tileZoomShift: map.tileZoomShift,
       );
 
   final bool? compassEnabled;
@@ -875,6 +906,8 @@ class MapLibreMapOptions {
   final bool? featureTapsTriggersMapClick;
 
   final bool? symbolPlacementTransitionsEnabled;
+
+  final double? tileZoomShift;
 
   final _gestureGroup = {
     'rotateGesturesEnabled',
@@ -949,6 +982,7 @@ class MapLibreMapOptions {
       'symbolPlacementTransitionsEnabled',
       symbolPlacementTransitionsEnabled,
     );
+    addIfNonNull('tileZoomShift', tileZoomShift);
     return optionsMap;
   }
 
