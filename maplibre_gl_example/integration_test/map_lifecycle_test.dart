@@ -8,7 +8,8 @@
 // the native view factory, so only a live map can exercise it.
 //
 // The logic of #1048 is covered by the unit tests in maplibre_gl/test; this
-// test only checks that nothing throws on a live map.
+// test only checks that nothing throws on a live map. It also checks that
+// MapLibreMap.preWarm completes, twice, and leaves the next map working.
 //
 // Run on Android or iOS:
 //   flutter test integration_test/map_lifecycle_test.dart -d <device id>
@@ -50,5 +51,16 @@ void main() {
     // A map built afterwards still comes up.
     final controller = await pumpMap(tester);
     expect(controller.isDisposed, isFalse);
+  });
+
+  testWidgets('preWarm completes, again too, and a map comes up after it', (
+    tester,
+  ) async {
+    await pumpUntil(tester, MapLibreMap.preWarm(), 'preWarm');
+    await pumpUntil(tester, MapLibreMap.preWarm(), 'second preWarm');
+
+    final controller = await pumpMap(tester);
+    expect(controller.isDisposed, isFalse);
+    expect(tester.takeException(), isNull);
   });
 }
