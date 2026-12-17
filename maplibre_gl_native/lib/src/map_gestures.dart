@@ -224,9 +224,13 @@ class _MapGesturesState extends State<MapGestures> {
   Offset? _downPoint;
 
   void _onScaleStart(ScaleStartDetails details) {
+    // The gesture starts again when a finger lifts, but the finger left after
+    // a pinch goes on moving the map, as on Android: only a gesture that
+    // begins with one finger drags a feature.
+    final fresh = !_pointersDown;
     _pointersDown = true;
     final drag = widget.featureDrag;
-    if (drag != null && details.pointerCount == 1 && drag.enabled()) {
+    if (drag != null && fresh && details.pointerCount == 1 && drag.enabled()) {
       final start = _downPoint ?? details.localFocalPoint;
       _dragPoint = details.localFocalPoint;
       final pending = _dragPending = drag.start(start);
