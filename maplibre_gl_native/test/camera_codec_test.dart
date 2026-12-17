@@ -139,6 +139,34 @@ void main() {
     expect(CameraCodec.nearestLongitude(10, 20), 10);
   });
 
+  test('sdkCameraSettings keep the camera limits of the SDKs', () {
+    final settings = CameraCodec.sdkCameraSettings;
+    // 60 degrees of tilt and any bearing at every zoom.
+    expect(settings.maxPitch, const mln.PitchLimit.fixed(60));
+    expect(settings.bearingLimit, const mln.BearingLimit.free());
+    // No rubber band past a limit on any axis.
+    expect(settings.elasticity, const mln.CameraElasticity());
+    expect(settings.globePanMode, mln.GlobePanMode.turntable);
+    // Only the bearing snaps, to north, within 7 degrees, as iOS does.
+    final detents = settings.detents!;
+    expect(detents.zoom, const mln.AxisDetent());
+    expect(detents.pitch, const mln.AxisDetent());
+    expect(detents.bearing.spacing, 360);
+    expect(detents.bearing.offset, 0);
+    expect(detents.bearing.strength, 0);
+    expect(detents.bearing.snapTolerance, 7);
+    // No haptic notches.
+    final notches = settings.notches!;
+    for (final axis in [notches.zoom, notches.bearing, notches.pitch]) {
+      expect(axis.notches, isEmpty);
+    }
+    // The rest keeps the map's own settings.
+    expect(settings.bounds, isNull);
+    expect(settings.minZoom, isNull);
+    expect(settings.maxZoom, isNull);
+    expect(settings.padding, isNull);
+  });
+
   test('gesture flags read the options map', () {
     final flags = GestureFlags()
       ..apply({'rotateGesturesEnabled': false, 'tiltGesturesEnabled': false});

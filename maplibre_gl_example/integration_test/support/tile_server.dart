@@ -14,6 +14,8 @@ class TileServer {
 
   int tileRequests = 0;
 
+  final List<Map<String, String>> tileHeaders = [];
+
   void holdTiles() {}
 
   void releaseTiles() {}
