@@ -16,7 +16,8 @@
 // INVALID_REGION_DEFINITION for a definition MapLibre cannot download.
 //
 // The resume group pauses a download while the server holds its tiles back.
-// One case resumes it and waits for its Success event. The other comes as
+// One case resumes it and waits for its Success event, another changes the
+// metadata of a download under way, which must still finish. The last comes as
 // close to an app restart as one run can: it exports the store with the
 // paused region in it, deletes the region and merges the copy back, so the
 // region is stored but no download of this session follows it. It resumes
@@ -421,6 +422,60 @@ void main() {
       );
       await pumpUntil(tester, finished.future, 'the resumed download');
 
+      final status = await pumpUntil(
+        tester,
+        getOfflineRegionStatus(region.id),
+        'getOfflineRegionStatus',
+      );
+      expect(status.isComplete, isTrue);
+    });
+
+    testWidgets('new metadata leaves a download running and its events '
+        'coming', (tester) async {
+      if (kIsWeb) return;
+      final tiles = server = await TileServer.start(tileBytes: _tileBytes);
+      tiles.holdTiles();
+
+      final finished = Completer<void>();
+      final region = await pumpUntil(
+        tester,
+        downloadOfflineRegion(
+          OfflineRegionDefinition(
+            bounds: LatLngBounds(
+              southwest: const LatLng(-1, -1),
+              northeast: const LatLng(1, 1),
+            ),
+            mapStyleUrl: tiles.styleUrl,
+            minZoom: 0,
+            maxZoom: 1,
+          ),
+          metadata: {'name': 'running'},
+          onEvent: (event) {
+            if (finished.isCompleted) return;
+            if (event is Success) finished.complete();
+            if (event is Error) finished.completeError(event.cause);
+          },
+        ),
+        'downloadOfflineRegion',
+      );
+      downloaded.add(region.id);
+      await pumpUntilValue(
+        tester,
+        () async => tiles.tileRequests,
+        (requests) => requests > 0,
+        'the first tile request',
+      );
+
+      // The download is waiting for its tiles when the metadata changes.
+      final updated = await pumpUntil(
+        tester,
+        updateOfflineRegionMetadata(region.id, {'name': 'renamed'}),
+        'updateOfflineRegionMetadata',
+      );
+      expect(updated.metadata, {'name': 'renamed'});
+
+      tiles.releaseTiles();
+      await pumpUntil(tester, finished.future, 'the download to finish');
       final status = await pumpUntil(
         tester,
         getOfflineRegionStatus(region.id),
