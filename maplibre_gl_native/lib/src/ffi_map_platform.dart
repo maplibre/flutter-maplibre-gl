@@ -806,19 +806,30 @@ class FfiMapPlatform extends MapLibrePlatform
     );
     final width = renderer.extent.width.toDouble();
     final height = renderer.extent.height.toDouble();
+    // The corners keep the copy of the world they are in, so a view across
+    // the antimeridian spans from west to east without wrapping. LatLng then
+    // wraps each edge, and the east edge can read smaller than the west one,
+    // as on Android, iOS and web.
     final corners = _currentView().latLngsAt([
       const mln.ScreenPoint(),
       mln.ScreenPoint(x: width),
       mln.ScreenPoint(y: height),
       mln.ScreenPoint(x: width, y: height),
-    ]);
+    ], wrapped: false);
     double min(Iterable<double> v) => v.reduce((a, b) => a < b ? a : b);
     double max(Iterable<double> v) => v.reduce((a, b) => a > b ? a : b);
     final lats = corners.map((c) => c.latitude);
-    final lngs = corners.map((c) => c.longitude);
+    var west = min(corners.map((c) => c.longitude));
+    var east = max(corners.map((c) => c.longitude));
+    if (east - west >= 360) {
+      // The view shows the whole world: report it from -180 to 180.
+      final lngs = corners.map((c) => CameraCodec.wrapLongitude(c.longitude));
+      west = min(lngs);
+      east = max(lngs);
+    }
     return LatLngBounds(
-      southwest: LatLng(min(lats), min(lngs)),
-      northeast: LatLng(max(lats), max(lngs)),
+      southwest: LatLng(min(lats), west),
+      northeast: LatLng(max(lats), east),
     );
   }
 
