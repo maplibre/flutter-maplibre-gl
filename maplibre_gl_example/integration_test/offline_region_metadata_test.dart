@@ -430,59 +430,66 @@ void main() {
       expect(status.isComplete, isTrue);
     });
 
-    testWidgets('new metadata leaves a download running and its events '
-        'coming', (tester) async {
-      if (kIsWeb) return;
-      final tiles = server = await TileServer.start(tileBytes: _tileBytes);
-      tiles.holdTiles();
+    // MapLibre iOS loses the observers of every running download when the
+    // metadata of a pack changes, so no event comes after it:
+    // https://github.com/maplibre/maplibre-native/issues/5293
+    testWidgets(
+      'new metadata leaves a download running and its events '
+      'coming',
+      skip: !kIsWeb && !usesFfi && defaultTargetPlatform == TargetPlatform.iOS,
+      (tester) async {
+        if (kIsWeb) return;
+        final tiles = server = await TileServer.start(tileBytes: _tileBytes);
+        tiles.holdTiles();
 
-      final finished = Completer<void>();
-      final region = await pumpUntil(
-        tester,
-        downloadOfflineRegion(
-          OfflineRegionDefinition(
-            bounds: LatLngBounds(
-              southwest: const LatLng(-1, -1),
-              northeast: const LatLng(1, 1),
+        final finished = Completer<void>();
+        final region = await pumpUntil(
+          tester,
+          downloadOfflineRegion(
+            OfflineRegionDefinition(
+              bounds: LatLngBounds(
+                southwest: const LatLng(-1, -1),
+                northeast: const LatLng(1, 1),
+              ),
+              mapStyleUrl: tiles.styleUrl,
+              minZoom: 0,
+              maxZoom: 1,
             ),
-            mapStyleUrl: tiles.styleUrl,
-            minZoom: 0,
-            maxZoom: 1,
+            metadata: {'name': 'running'},
+            onEvent: (event) {
+              if (finished.isCompleted) return;
+              if (event is Success) finished.complete();
+              if (event is Error) finished.completeError(event.cause);
+            },
           ),
-          metadata: {'name': 'running'},
-          onEvent: (event) {
-            if (finished.isCompleted) return;
-            if (event is Success) finished.complete();
-            if (event is Error) finished.completeError(event.cause);
-          },
-        ),
-        'downloadOfflineRegion',
-      );
-      downloaded.add(region.id);
-      await pumpUntilValue(
-        tester,
-        () async => tiles.tileRequests,
-        (requests) => requests > 0,
-        'the first tile request',
-      );
+          'downloadOfflineRegion',
+        );
+        downloaded.add(region.id);
+        await pumpUntilValue(
+          tester,
+          () async => tiles.tileRequests,
+          (requests) => requests > 0,
+          'the first tile request',
+        );
 
-      // The download is waiting for its tiles when the metadata changes.
-      final updated = await pumpUntil(
-        tester,
-        updateOfflineRegionMetadata(region.id, {'name': 'renamed'}),
-        'updateOfflineRegionMetadata',
-      );
-      expect(updated.metadata, {'name': 'renamed'});
+        // The download is waiting for its tiles when the metadata changes.
+        final updated = await pumpUntil(
+          tester,
+          updateOfflineRegionMetadata(region.id, {'name': 'renamed'}),
+          'updateOfflineRegionMetadata',
+        );
+        expect(updated.metadata, {'name': 'renamed'});
 
-      tiles.releaseTiles();
-      await pumpUntil(tester, finished.future, 'the download to finish');
-      final status = await pumpUntil(
-        tester,
-        getOfflineRegionStatus(region.id),
-        'getOfflineRegionStatus',
-      );
-      expect(status.isComplete, isTrue);
-    });
+        tiles.releaseTiles();
+        await pumpUntil(tester, finished.future, 'the download to finish');
+        final status = await pumpUntil(
+          tester,
+          getOfflineRegionStatus(region.id),
+          'getOfflineRegionStatus',
+        );
+        expect(status.isComplete, isTrue);
+      },
+    );
 
     testWidgets('a region no download of this session follows resumes', (
       tester,
