@@ -55,9 +55,12 @@ final class ViewConverter {
   /// The highest latitude Web Mercator draws.
   static const _maxLatitude = 85.051128779806604;
 
-  /// The locations drawn at [points], their longitudes within -180 and 180.
-  List<mln.LatLng> latLngsAt(List<mln.ScreenPoint> points) =>
-      map.latLngsForPixels(points, true, view: view);
+  /// The locations drawn at [points], their longitudes within -180 and 180,
+  /// or in the copy of the world each point is in when [wrapped] is false.
+  List<mln.LatLng> latLngsAt(
+    List<mln.ScreenPoint> points, {
+    bool wrapped = true,
+  }) => map.latLngsForPixels(points, wrapped, view: view);
 
   mln.LatLng latLngAt(mln.ScreenPoint point) => latLngsAt([point]).single;
 
