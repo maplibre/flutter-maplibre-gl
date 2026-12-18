@@ -166,8 +166,13 @@ Future<int> _fillCache(
     size: view.physicalSize / view.devicePixelRatio,
   );
 
+  // Tiles served before the current stop. The map opens at the first stop,
+  // and its tiles can all be served before pumpMap returns, since
+  // onStyleLoaded waits for the annotation setup, as happens on Linux.
+  // The move to that stop then asks for nothing new, so the first stop counts
+  // from the reset above.
+  var before = 0;
   for (final stop in stops) {
-    final before = server.tilesServed;
     // Zoom is set on every move: on iOS the first tiles were requested at
     // zoom 2, before the initial camera had been applied.
     await pumpUntil(
@@ -183,6 +188,7 @@ Future<int> _fillCache(
       'tiles at $stop',
       timeout: const Duration(seconds: 30),
     );
+    before = server.tilesServed;
   }
 
   // Tear the map down and give the SDK's database thread a moment to flush
