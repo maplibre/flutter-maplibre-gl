@@ -34,6 +34,7 @@ import 'platform_parity_test.dart' as platform_parity;
 import 'polygon_hole_test.dart' as polygon_hole;
 import 'style_layers_test.dart' as style_layers;
 import 'style_misc_test.dart' as style_misc;
+import 'tile_zoom_shift_test.dart' as tile_zoom_shift;
 import 'web_feature_state_test.dart' as web_feature_state;
 
 void main() {
@@ -58,5 +59,6 @@ void main() {
   polygon_hole.main();
   style_layers.main();
   style_misc.main();
+  tile_zoom_shift.main();
   web_feature_state.main();
 }

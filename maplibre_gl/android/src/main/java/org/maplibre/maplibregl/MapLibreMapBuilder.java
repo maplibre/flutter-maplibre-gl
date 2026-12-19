@@ -31,6 +31,7 @@ class MapLibreMapBuilder implements MapLibreMapOptionsSink {
   private boolean dragEnabled = true;
   private boolean featureTapsTriggersMapClick = false;
   private boolean symbolPlacementTransitionsEnabled = true;
+  private double tileZoomShift = 0;
   private int myLocationTrackingMode = 0;
   private int myLocationRenderMode = 0;
   private LocationPuckStyle myLocationStyle = LocationPuckStyle.DEFAULT;
@@ -68,6 +69,7 @@ class MapLibreMapBuilder implements MapLibreMapOptionsSink {
     controller.setTrackCameraPosition(trackCameraPosition);
     controller.setLocationSource(locationSourceToken);
     controller.setSymbolPlacementTransitionsEnabled(symbolPlacementTransitionsEnabled);
+    controller.setTileZoomShift(tileZoomShift);
 
     if (null != bounds) {
       controller.setCameraTargetBounds(bounds);
@@ -318,6 +320,11 @@ class MapLibreMapBuilder implements MapLibreMapOptionsSink {
   @Override
   public void setSymbolPlacementTransitionsEnabled(boolean enabled) {
     this.symbolPlacementTransitionsEnabled = enabled;
+  }
+
+  @Override
+  public void setTileZoomShift(double shift) {
+    this.tileZoomShift = shift;
   }
 
   @Override

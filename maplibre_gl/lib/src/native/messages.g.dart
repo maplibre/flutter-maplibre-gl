@@ -1434,6 +1434,7 @@ class PgMapOptions {
     this.translucentTextureSurface,
     this.featureTapsTriggersMapClick,
     this.symbolPlacementTransitionsEnabled,
+    this.tileZoomShift,
   });
 
   bool? compassEnabled;
@@ -1508,6 +1509,9 @@ class PgMapOptions {
 
   bool? symbolPlacementTransitionsEnabled;
 
+  /// How many zoom levels above its own zoom the map loads its tiles.
+  double? tileZoomShift;
+
   List<Object?> _toList() {
     return <Object?>[
       compassEnabled,
@@ -1541,6 +1545,7 @@ class PgMapOptions {
       translucentTextureSurface,
       featureTapsTriggersMapClick,
       symbolPlacementTransitionsEnabled,
+      tileZoomShift,
     ];
   }
 
@@ -1582,6 +1587,7 @@ class PgMapOptions {
       translucentTextureSurface: result[28] as bool?,
       featureTapsTriggersMapClick: result[29] as bool?,
       symbolPlacementTransitionsEnabled: result[30] as bool?,
+      tileZoomShift: result[31] as double?,
     );
   }
 
@@ -1636,7 +1642,8 @@ class PgMapOptions {
         _deepEquals(
           symbolPlacementTransitionsEnabled,
           other.symbolPlacementTransitionsEnabled,
-        );
+        ) &&
+        _deepEquals(tileZoomShift, other.tileZoomShift);
   }
 
   @override
@@ -1645,7 +1652,7 @@ class PgMapOptions {
 
   @override
   String toString() {
-    return 'PgMapOptions(compassEnabled: $compassEnabled, cameraTargetBounds: $cameraTargetBounds, styleString: $styleString, minMaxZoomPreference: $minMaxZoomPreference, rotateGesturesEnabled: $rotateGesturesEnabled, scrollGesturesEnabled: $scrollGesturesEnabled, tiltGesturesEnabled: $tiltGesturesEnabled, zoomGesturesEnabled: $zoomGesturesEnabled, doubleClickZoomEnabled: $doubleClickZoomEnabled, panInertia: $panInertia, hapticFeedbackEnabled: $hapticFeedbackEnabled, trackCameraPosition: $trackCameraPosition, myLocationEnabled: $myLocationEnabled, myLocationTrackingMode: $myLocationTrackingMode, myLocationRenderMode: $myLocationRenderMode, myLocationStyle: $myLocationStyle, logoEnabled: $logoEnabled, logoViewPosition: $logoViewPosition, logoViewMargins: $logoViewMargins, compassViewPosition: $compassViewPosition, compassViewMargins: $compassViewMargins, attributionEnabled: $attributionEnabled, attributionButtonPosition: $attributionButtonPosition, attributionButtonMargins: $attributionButtonMargins, attributionButtonColor: $attributionButtonColor, locationEngineProperties: $locationEngineProperties, locationSource: $locationSource, foregroundLoadColor: $foregroundLoadColor, translucentTextureSurface: $translucentTextureSurface, featureTapsTriggersMapClick: $featureTapsTriggersMapClick, symbolPlacementTransitionsEnabled: $symbolPlacementTransitionsEnabled)';
+    return 'PgMapOptions(compassEnabled: $compassEnabled, cameraTargetBounds: $cameraTargetBounds, styleString: $styleString, minMaxZoomPreference: $minMaxZoomPreference, rotateGesturesEnabled: $rotateGesturesEnabled, scrollGesturesEnabled: $scrollGesturesEnabled, tiltGesturesEnabled: $tiltGesturesEnabled, zoomGesturesEnabled: $zoomGesturesEnabled, doubleClickZoomEnabled: $doubleClickZoomEnabled, panInertia: $panInertia, hapticFeedbackEnabled: $hapticFeedbackEnabled, trackCameraPosition: $trackCameraPosition, myLocationEnabled: $myLocationEnabled, myLocationTrackingMode: $myLocationTrackingMode, myLocationRenderMode: $myLocationRenderMode, myLocationStyle: $myLocationStyle, logoEnabled: $logoEnabled, logoViewPosition: $logoViewPosition, logoViewMargins: $logoViewMargins, compassViewPosition: $compassViewPosition, compassViewMargins: $compassViewMargins, attributionEnabled: $attributionEnabled, attributionButtonPosition: $attributionButtonPosition, attributionButtonMargins: $attributionButtonMargins, attributionButtonColor: $attributionButtonColor, locationEngineProperties: $locationEngineProperties, locationSource: $locationSource, foregroundLoadColor: $foregroundLoadColor, translucentTextureSurface: $translucentTextureSurface, featureTapsTriggersMapClick: $featureTapsTriggersMapClick, symbolPlacementTransitionsEnabled: $symbolPlacementTransitionsEnabled, tileZoomShift: $tileZoomShift)';
   }
 }
 

@@ -4511,6 +4511,13 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         // undrawn until the map next moves. One frame now draws it.
         mapView.triggerRepaint()
     }
+
+    func setTileZoomShift(shift: Double) {
+        mapView.tileLodZoomShift = shift
+        // The map picks its tiles when it draws a frame, and a map that stands
+        // still draws none. One frame now loads the tiles of the new shift.
+        mapView.triggerRepaint()
+    }
 }
 
 extension String {

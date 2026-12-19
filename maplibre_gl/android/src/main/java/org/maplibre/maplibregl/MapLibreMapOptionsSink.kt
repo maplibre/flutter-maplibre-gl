@@ -72,4 +72,7 @@ internal interface MapLibreMapOptionsSink {
 
     /** Whether MapLibre fades symbols in and out as it places them; kept across style loads. */
     fun setSymbolPlacementTransitionsEnabled(enabled: Boolean)
+
+    /** How many zoom levels above its own zoom the map loads its tiles. */
+    fun setTileZoomShift(shift: Double)
 }

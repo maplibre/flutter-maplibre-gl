@@ -243,6 +243,9 @@ final class MapLibreMapController
   // The style's own transition, saved when placement transitions are turned
   // off and written back when they are turned on again. Null while they are on.
   private TransitionOptions transitionBeforePlacementOff = null;
+  // How many zoom levels above its own zoom the map loads its tiles. The
+  // MapLibreMap holds it, so it is applied again to a recreated MapView.
+  private double tileZoomShift = 0;
   // Tint of the attribution (i) button, or null to leave the MapLibre SDK
   // default in place. Only set through the attributionButtonColor map option.
   private Integer attributionButtonColor = null;
@@ -586,6 +589,10 @@ final class MapLibreMapController
 
     // Re-apply the pan inertia for the same reason: it lives on UiSettings.
     applyPanInertia();
+
+    // Apply the tile zoom shift: the one the map was created with, and again
+    // to a recreated MapView, which starts without it.
+    mapLibreMap.setTileLodZoomShift(tileZoomShift);
 
     // Apply camera target bounds if set during initialization
     if (bounds != null) {
@@ -4809,6 +4816,17 @@ final class MapLibreMapController
       // With transitions off nothing asks MapLibre for another frame once
       // placement is done (no fade is running), so data placed while they were
       // off can stay undrawn until the map next moves. One frame now draws it.
+      mapLibreMap.triggerRepaint();
+    }
+  }
+
+  @Override
+  public void setTileZoomShift(double shift) {
+    this.tileZoomShift = shift;
+    if (mapLibreMap != null) {
+      mapLibreMap.setTileLodZoomShift(shift);
+      // The map picks its tiles when it draws a frame, and a map that stands
+      // still draws none. One frame now loads the tiles of the new shift.
       mapLibreMap.triggerRepaint();
     }
   }

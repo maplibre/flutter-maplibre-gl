@@ -2016,6 +2016,7 @@ void main() {
         translucentTextureSurface: true,
         featureTapsTriggersMapClick: true,
         symbolPlacementTransitionsEnabled: false,
+        tileZoomShift: 2,
       );
 
       await platform.updateMapOptions(options.toMap());
@@ -2068,6 +2069,7 @@ void main() {
             translucentTextureSurface: true,
             featureTapsTriggersMapClick: true,
             symbolPlacementTransitionsEnabled: false,
+            tileZoomShift: 2,
           ),
         ],
       ]);

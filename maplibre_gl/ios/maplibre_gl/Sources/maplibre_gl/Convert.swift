@@ -105,6 +105,9 @@ class Convert {
         if let enabled = options.symbolPlacementTransitionsEnabled {
             delegate.setSymbolPlacementTransitionsEnabled(enabled: enabled)
         }
+        if let shift = options.tileZoomShift {
+            delegate.setTileZoomShift(shift: shift)
+        }
         // interval and priority are Android only.
         if let locationEngineProperties = options.locationEngineProperties {
             delegate.setLocationEngineProperties(
