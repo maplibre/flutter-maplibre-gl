@@ -7,9 +7,9 @@ Native through `dart:ffi`, using the
 instead of the MapLibre Android and iOS SDKs. You turn it on with one line; the
 `maplibre_gl` API stays the same.
 
-On Android and iOS it is an option next to the SDK engine, not its
-replacement: the SDK engine stays the default and is maintained as before. The
-web keeps MapLibre GL JS.
+On Android and iOS the SDK engine stays the default and is maintained as
+before, and this engine is an option you can pick. The web keeps MapLibre GL
+JS. On macOS, Windows and Linux this is the only engine.
 
 !!! warning "Experimental"
     The engine and the C library it uses are new, and some calls are not
@@ -184,12 +184,11 @@ which applies to every map and has no URL filter.
 ### Sky, terrain and projection
 
 `setSky`, `setTerrain` and `setProjection` throw `UnsupportedError`, as with
-the SDK engine: MapLibre Native does not implement them yet. See
-[Globe, Terrain and Sky](globe-terrain-sky.md).
+the SDK engine. See [Globe, Terrain and Sky](globe-terrain-sky.md).
 
-The FFI engine adds no API of its own. Features that the C library has and the
-[MapLibre Style Spec](https://maplibre.org/maplibre-style-spec/) does not
-define yet are left out, so the same app works the same with either engine.
+The FFI engine adds no API of its own. A call the SDK engine lacks stays out
+even when the C library supports it, as with the globe, so your code runs the
+same on either engine.
 
 ### User location
 

@@ -8,8 +8,7 @@ macOS, Windows and Linux.
 
 Your app keeps the same `maplibre_gl` API: widgets, controller, offline calls
 and errors. Only the engine underneath changes. On Android and iOS the SDK
-engine stays the default: this package is an option next to it, not its
-replacement.
+engine stays the default, and this package is an option you can pick instead.
 
 ## Get started
 
