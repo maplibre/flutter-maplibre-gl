@@ -7,9 +7,9 @@ Native through `dart:ffi`, using the
 instead of the MapLibre Android and iOS SDKs. You turn it on with one line; the
 `maplibre_gl` API stays the same.
 
-It is an option next to the SDK engine, not its replacement: the SDK engine
-stays the default and is maintained as before, and the web keeps MapLibre GL
-JS.
+On Android and iOS it is an option next to the SDK engine, not its
+replacement: the SDK engine stays the default and is maintained as before. The
+web keeps MapLibre GL JS.
 
 !!! warning "Experimental"
     The engine and the C library it uses are new, and some calls are not

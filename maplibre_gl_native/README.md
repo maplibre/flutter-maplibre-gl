@@ -7,8 +7,9 @@ instead of the MapLibre Android and iOS SDKs. It also brings `maplibre_gl` to
 macOS, Windows and Linux.
 
 Your app keeps the same `maplibre_gl` API: widgets, controller, offline calls
-and errors. Only the engine underneath changes. The SDK engine stays the
-default: this package is an option next to it, not its replacement.
+and errors. Only the engine underneath changes. On Android and iOS the SDK
+engine stays the default: this package is an option next to it, not its
+replacement.
 
 ## Get started
 
