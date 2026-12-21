@@ -6,6 +6,10 @@ draws the map with MapLibre Native through `dart:ffi`, using the
 instead of the MapLibre Android and iOS SDKs. You turn it on with one line; the
 `maplibre_gl` API stays the same.
 
+It is an option next to the SDK engine, not its replacement: the SDK engine
+stays the default and is maintained as before, and the web keeps MapLibre GL
+JS.
+
 !!! warning "Experimental"
     The engine and the C library it uses are new, and some calls are not
     implemented yet. Try it in development builds and keep the SDK engine, the
@@ -142,6 +146,10 @@ which applies to every map and has no URL filter.
 `setSky`, `setTerrain` and `setProjection` throw `UnsupportedError`, as with
 the SDK engine: MapLibre Native does not implement them yet. See
 [Globe, Terrain and Sky](globe-terrain-sky.md).
+
+The FFI engine adds no API of its own. Features that the C library has and the
+[MapLibre Style Spec](https://maplibre.org/maplibre-style-spec/) does not
+define yet are left out, so the same app works the same with either engine.
 
 ### User location
 
