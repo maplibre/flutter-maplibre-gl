@@ -43,8 +43,8 @@ abstract final class NativeRuntimes {
 
   /// The headers the library or the platform manages, which the C API
   /// refuses in a resource transform's answer
-  /// (`mln_resource_transform_response`), and `User-Agent`, which the maps
-  /// leave to the library.
+  /// (`mln_resource_transform_response`). `User-Agent` is not one of them: it
+  /// replaces the library's own, as with the SDKs.
   static const managedHeaders = {
     'accept-encoding',
     'connection',
@@ -60,13 +60,12 @@ abstract final class NativeRuntimes {
     'trailer',
     'transfer-encoding',
     'upgrade',
-    'user-agent',
   };
 
   /// Sends [headers] with every request of every runtime, now and later.
   ///
-  /// The headers the library manages, such as `User-Agent`, can't be set on
-  /// this engine: they are left out with a warning, and the others are sent.
+  /// The headers the library manages, such as `Host`, can't be set on this
+  /// engine: they are left out with a warning, and the others are sent.
   static Future<void> setHttpHeaders(Map<String, String> headers) async {
     final skipped = headers.keys
         .where((name) => managedHeaders.contains(name.toLowerCase()))
