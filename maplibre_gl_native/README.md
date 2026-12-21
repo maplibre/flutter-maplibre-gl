@@ -7,7 +7,8 @@ instead of the MapLibre Android and iOS SDKs. It also brings `maplibre_gl` to
 macOS, Windows and Linux.
 
 Your app keeps the same `maplibre_gl` API: widgets, controller, offline calls
-and errors. Only the engine underneath changes.
+and errors. Only the engine underneath changes. The SDK engine stays the
+default: this package is an option next to it, not its replacement.
 
 ## Get started
 
@@ -70,9 +71,10 @@ other. On web the call does nothing, so it is safe in shared code.
 
 ## Known limits
 
-- User location is not available yet: no puck, no tracking modes.
-- Some controller calls throw `UnimplementedError`, such as `setMapLanguage` and
-  `setCustomHeaders`.
+- User location shows only with `ManualLocationSource`: the engine reads no
+  device location.
+- `setCustomHeaders`, `getCustomHeaders` and `invalidateAmbientCache` throw
+  `UnimplementedError`.
 - `setOfflineMaxConcurrentRequests` checks its arguments and has no effect.
 - `setSky`, `setTerrain` and `setProjection` are not supported, as with the
   SDK engine.
