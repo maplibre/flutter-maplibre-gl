@@ -9,7 +9,7 @@ instead of the MapLibre Android and iOS SDKs. You turn it on with one line; the
 
 On Android and iOS the SDK engine stays the default and is maintained as
 before, and this engine is an option you can pick. The web keeps MapLibre GL
-JS. On macOS, Windows and Linux this is the only engine.
+JS.
 
 !!! warning "Experimental"
     The engine and the C library it uses are new, and some calls are not
