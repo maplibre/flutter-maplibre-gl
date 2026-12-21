@@ -63,8 +63,6 @@ On web and desktop the call does nothing, so it is safe in shared code.
 - User location is not available yet: no puck, no tracking modes.
 - Some controller calls throw `UnimplementedError`, such as `setMapLanguage` and
   `setCustomHeaders`.
-- The `User-Agent` header can't be set: `setHttpHeaders` drops it with a
-  warning and sends the others.
 - `setOfflineMaxConcurrentRequests` checks its arguments and has no effect.
 - `setSky`, `setTerrain` and `setProjection` are not supported, as with the
   SDK engine.

@@ -2,7 +2,7 @@
 // out.
 //
 // Covered: setHttpHeaders adding headers to every request until they are
-// cleared, a User-Agent among them leaving the others in place, and
+// cleared, a User-Agent among them replacing the default one, and
 // forceOnlineMode taking the network back after setOffline(true).
 //
 // The tiles come from a server inside the test process, which needs dart:io:
@@ -79,7 +79,7 @@ void main() {
     }
   });
 
-  testWidgets('setHttpHeaders with a User-Agent still sends the other '
+  testWidgets('setHttpHeaders with a User-Agent sends it with the other '
       'headers', (tester) async {
     final controller = await pumpMap(tester);
     if (kIsWeb) return;
@@ -101,6 +101,7 @@ void main() {
     );
     for (final headers in server.tileHeaders) {
       expect(headers[_header], 'two', reason: '$headers');
+      expect(headers['user-agent'], 'integration-test', reason: '$headers');
     }
   });
 

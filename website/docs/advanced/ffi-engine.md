@@ -117,10 +117,11 @@ engine shows offline with the other.
 ### HTTP headers
 
 `setHttpHeaders` sends your headers with every request, as before, except the
-ones the C library manages itself: `User-Agent`, `Host`, `Accept-Encoding`,
-`Connection`, `Content-Length`, `If-Modified-Since`, `If-None-Match`, `Range`,
+ones the C library manages itself: `Host`, `Accept-Encoding`, `Connection`,
+`Content-Length`, `If-Modified-Since`, `If-None-Match`, `Range`,
 `Proxy-Authorization` and the other hop-by-hop headers. Those are left out with
-a warning in the log, and the rest are sent.
+a warning in the log, and the rest are sent. A `User-Agent` replaces the
+library's own, as with the SDK engine.
 
 The per-map `setCustomHeaders` is not implemented yet: use `setHttpHeaders`,
 which applies to every map and has no URL filter.
