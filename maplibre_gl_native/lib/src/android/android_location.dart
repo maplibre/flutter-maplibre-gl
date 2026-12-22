@@ -34,6 +34,13 @@ const _onHeading = 'onHeading(D)V';
 /// One listener serves every start and lives as long as the backend: a
 /// listener released on a restart would drop the location on its way.
 final class AndroidLocationBackend implements LocationBackend {
+  /// Stops the updates and the compass that a previous isolate may have
+  /// left running, with a listener of that isolate.
+  AndroidLocationBackend() {
+    _stop.call(_api, jvoid.type, const []);
+    _stopCompass.call(_api, jvoid.type, const []);
+  }
+
   void Function(UserLocation location)? _onLocation;
   void Function(double heading)? _onHeading;
 

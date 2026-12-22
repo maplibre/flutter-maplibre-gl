@@ -505,6 +505,9 @@ void maplibre_gl_native_dispose_texture(int64_t engine_id, int64_t texture_id) {
 @property(nonatomic, readonly) CLLocationManager *manager;
 @property(nonatomic) MapLibreGlNativeLocationCallback locationCallback;
 @property(nonatomic) MapLibreGlNativeHeadingCallback headingCallback;
+/// Whether this object asked UIDevice for orientation changes, which it
+/// reports only on request.
+@property(nonatomic) BOOL watchesOrientation;
 @end
 
 @implementation MLNGlDeviceLocation
@@ -555,8 +558,23 @@ void maplibre_gl_native_dispose_texture(int64_t engine_id, int64_t texture_id) {
 - (void)startHeading {
 #if TARGET_OS_IOS
   if (!CLLocationManager.headingAvailable) return;
+  if (!self.watchesOrientation) {
+    self.watchesOrientation = YES;
+    [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications];
+  }
   [self deviceOrientationDidChange];
   [self.manager startUpdatingHeading];
+#endif
+}
+
+- (void)stopHeading {
+  self.headingCallback = NULL;
+#if TARGET_OS_IOS
+  [self.manager stopUpdatingHeading];
+  if (self.watchesOrientation) {
+    self.watchesOrientation = NO;
+    [UIDevice.currentDevice endGeneratingDeviceOrientationNotifications];
+  }
 #endif
 }
 
@@ -650,11 +668,7 @@ void maplibre_gl_native_heading_start(MapLibreGlNativeHeadingCallback callback) 
 
 void maplibre_gl_native_heading_stop(void) {
   RunOnMain(^{
-    MLNGlDeviceLocation *location = [MLNGlDeviceLocation shared];
-    location.headingCallback = NULL;
-#if TARGET_OS_IOS
-    [location.manager stopUpdatingHeading];
-#endif
+    [[MLNGlDeviceLocation shared] stopHeading];
   });
 }
 

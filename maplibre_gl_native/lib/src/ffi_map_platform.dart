@@ -76,7 +76,6 @@ class FfiMapPlatform extends MapLibrePlatform
     onTrackingChanged: (mode) => onCameraTrackingChangedPlatform(mode),
     onTrackingDismissed: () => onCameraTrackingDismissedPlatform(null),
     follow: _follow,
-    turn: _turn,
   );
 
   /// The view of the frame on screen.
@@ -133,6 +132,7 @@ class FfiMapPlatform extends MapLibrePlatform
     );
     if (CameraCodec.positionFromMap(creationParams['initialCameraPosition'])
         case final position?) {
+      _initialPosition = position;
       ornamentCamera.value = OrnamentCamera(
         bearing: position.bearing,
         zoom: position.zoom,
@@ -414,7 +414,23 @@ class FfiMapPlatform extends MapLibrePlatform
     final camera = frame.view.camera;
     if (camera == shownCamera.value) return;
     // The camera moves from the one the map first showed.
-    _mapCamera ??= camera;
+    if (_mapCamera == null) {
+      _mapCamera = camera;
+      // A camera command before the first frame, as tracking an early user
+      // location, moved the camera while its events didn't count yet. The
+      // map may hold it already when this frame doesn't show it yet.
+      final latest = _renderer?.map.getSnapshot();
+      if (latest != null &&
+          _initialPosition != null &&
+          !_samePosition(
+            CameraCodec.position(latest.view.camera),
+            _initialPosition!,
+          )) {
+        _mapCamera = latest.view.camera;
+        _mapCameraGeneration = latest.generation;
+        _cameraMoved(latest.view.camera);
+      }
+    }
     shownCamera.value = camera;
     ornamentCamera.value = OrnamentCamera(
       bearing: camera.bearing,
@@ -426,6 +442,19 @@ class FfiMapPlatform extends MapLibrePlatform
   /// The map's camera as of its last camera event, ahead of the frame on
   /// screen; null before the first frame.
   mln.Camera? _mapCamera;
+
+  /// The `initialCameraPosition` of the map, which the controller starts
+  /// from.
+  CameraPosition? _initialPosition;
+
+  static bool _samePosition(CameraPosition a, CameraPosition b) {
+    bool near(double x, double y) => (x - y).abs() < 1e-9;
+    return near(a.target.latitude, b.target.latitude) &&
+        near(a.target.longitude, b.target.longitude) &&
+        near(a.zoom, b.zoom) &&
+        near(a.bearing, b.bearing) &&
+        near(a.tilt, b.tilt);
+  }
 
   /// The map state generation that [_mapCamera] comes from.
   var _mapCameraGeneration = 0;
@@ -480,6 +509,11 @@ class FfiMapPlatform extends MapLibrePlatform
     _mapCameraGeneration = generation;
     if (camera == _mapCamera) return;
     _mapCamera = camera;
+    _cameraMoved(camera);
+  }
+
+  /// Reports a new [camera]: the move starts, if it hasn't yet, and goes on.
+  void _cameraMoved(mln.Camera camera) {
     if (!_cameraMoving) {
       _cameraMoving = true;
       onCameraMoveStartedPlatform(
@@ -977,20 +1011,6 @@ class FfiMapPlatform extends MapLibrePlatform
       ).then<void>((_) {}, onError: (Object _) {}),
     );
   }
-
-  /// Turns the camera to a new compass [bearing], in place, while tracking
-  /// with the compass.
-  void _turn(double bearing) => unawaited(
-    _whenSized(
-      (renderer) => renderer.map.updateCamera(
-        mln.CameraUpdate(
-          mode: mln.CameraUpdateMode.ease,
-          camera: mln.CameraOptions(bearing: bearing),
-          animation: const mln.AnimationOptions(durationMs: 100),
-        ),
-      ),
-    ).then<void>((_) {}, onError: (Object _) {}),
-  );
 
   @override
   Future<void> setManualLocation(ManualLocationUpdate update) async =>

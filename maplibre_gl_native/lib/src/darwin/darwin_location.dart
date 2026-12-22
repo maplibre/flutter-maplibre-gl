@@ -54,6 +54,13 @@ final bool Function(Pointer<Double>) _last =
 /// long as the backend: a callback closed on a restart would drop the location
 /// on its way.
 final class DarwinLocationBackend implements LocationBackend {
+  /// Stops the updates and the compass that a previous isolate may have
+  /// left running, with callbacks of that isolate.
+  DarwinLocationBackend() {
+    _stop();
+    _stopHeading();
+  }
+
   void Function(UserLocation location)? _onLocation;
   void Function(double heading)? _onHeading;
   UserHeading? _lastHeading;

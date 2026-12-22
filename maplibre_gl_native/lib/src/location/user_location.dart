@@ -72,7 +72,6 @@ final class UserLocationState extends ChangeNotifier {
     required this.onTrackingChanged,
     required this.onTrackingDismissed,
     required this.follow,
-    this.turn,
     Duration Function()? clock,
     DeviceLocation Function()? device,
   }) : _clock = clock ?? _stopwatch(),
@@ -107,10 +106,6 @@ final class UserLocationState extends ChangeNotifier {
     Duration? glide,
   )
   follow;
-
-  /// Turns the camera to [bearing] in place, for a new compass heading while
-  /// tracking with the compass.
-  final void Function(double bearing)? turn;
 
   final Duration Function() _clock;
   final DeviceLocation Function() _device;
@@ -252,12 +247,19 @@ final class UserLocationState extends ChangeNotifier {
   void _onHeading(double heading) {
     _heading = heading;
     if (!_enabled) return;
-    if (_trackingMode == MyLocationTrackingMode.trackingCompass &&
-        _location != null) {
-      turn?.call(heading);
+    if (_trackingMode == MyLocationTrackingMode.trackingCompass) {
+      if (_location case final location?) {
+        // The camera turns on its way to the location, over what is left of
+        // the puck's glide: a turn in place would stop the camera half way.
+        final left = _glideStart + _glide - _clock();
+        follow(location, _trackingMode, left > _minTurn ? left : _minTurn);
+      }
     }
     notifyListeners();
   }
+
+  /// The shortest camera move for a new compass heading.
+  static const _minTurn = Duration(milliseconds: 100);
 
   /// The bearing that the puck's arrow ([forCamera] false) or the camera
   /// ([forCamera] true) follows for [location]: the compass in the compass
