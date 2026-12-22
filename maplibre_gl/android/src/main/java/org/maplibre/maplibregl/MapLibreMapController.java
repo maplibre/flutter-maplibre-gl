@@ -4067,7 +4067,10 @@ final class MapLibreMapController
       if (newlyRegistered) {
         dartStyleImages.unregister(name);
       }
-      throw error;
+      final String message = error.getMessage();
+      result.error(
+          "IMAGE_ADD_FAILED", message != null ? message : "Failed to add style image.", null);
+      return;
     }
     result.success(null);
   }
