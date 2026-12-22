@@ -10,9 +10,10 @@ import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 
 /// The user-location puck, drawn by Flutter over the map: the accuracy
 /// circle, the dot, and the pulse when the style turns it on. In compass
-/// render mode an arrow points along the bearing of the location, the only
-/// heading the engine has; in GPS mode a navigation arrow takes the place
-/// of the dot. It follows the camera of each frame on screen.
+/// render mode an arrow points along the device's compass, or along the
+/// bearing of the location without one; in GPS mode a navigation arrow
+/// takes the place of the dot. It follows the camera of each frame on
+/// screen.
 class LocationPuck extends StatefulWidget {
   const LocationPuck({
     required this.state,
@@ -107,7 +108,10 @@ class _LocationPuckState extends State<LocationPuck>
             },
             // The arrow points along the bearing as the map shows it. In
             // normal mode the puck has none, as on Android and iOS.
-            arrowAngle: switch ((widget.state.renderMode, location.bearing)) {
+            arrowAngle: switch ((
+              widget.state.renderMode,
+              widget.state.bearingOf(location),
+            )) {
               (MyLocationRenderMode.normal, _) => null,
               (_, final double bearing) =>
                 (bearing - camera.bearing) * math.pi / 180,

@@ -24,6 +24,7 @@ let package = Package(
                 .headerSearchPath("include/maplibre_gl_native"),
             ],
             linkerSettings: [
+                .linkedFramework("CoreLocation"),
                 .linkedFramework("CoreVideo"),
                 .linkedFramework("IOSurface"),
             ]

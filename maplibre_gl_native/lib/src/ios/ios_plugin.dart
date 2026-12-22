@@ -59,6 +59,10 @@ abstract final class IosPlugin {
     });
   }();
 
+  /// A function of the C API by name, for the files that bind the rest of it.
+  static Pointer<NativeFunction<T>> lookup<T extends Function>(String name) =>
+      _lookup<T>(name);
+
   static Pointer<NativeFunction<T>> _lookup<T extends Function>(String name) =>
       (_symbols[name] ??
               (throw StateError('The iOS plugin has no function $name.')))

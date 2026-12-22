@@ -61,8 +61,6 @@ On web and desktop the call does nothing, so it is safe in shared code.
 
 ## Known limits
 
-- User location shows only with `ManualLocationSource`: the engine reads no
-  device location.
 - `setOfflineMaxConcurrentRequests` checks its arguments and has no effect.
 - `setSky`, `setTerrain` and `setProjection` are not supported, as with the
   SDK engine.

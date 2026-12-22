@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:maplibre_gl_native/src/ffi_map_platform.dart';
 import 'package:maplibre_gl_native/src/frame_pacing.dart';
 import 'package:maplibre_gl_native/src/global/ffi_global_platform.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 
@@ -20,6 +21,9 @@ abstract final class MapLibreGlNative {
     // Offline regions, the cache and the HTTP headers, on the same database
     // file as MapLibre Android and iOS.
     MapLibreGlobalPlatform.instance = FfiGlobalPlatform();
+    // The device location of PlatformLocationSource, shared by every map.
+    DeviceLocation.locationBackend =
+        NativePlatform.current.createLocationBackend;
   }
 
   /// The frame counters of the map built last, or null without one. For

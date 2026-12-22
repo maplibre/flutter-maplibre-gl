@@ -7,7 +7,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:maplibre_gl_native/src/ios/ios_location.dart';
 import 'package:maplibre_gl_native/src/ios/ios_plugin.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
@@ -37,6 +39,9 @@ final class DarwinPlatform implements NativePlatform {
 
   @override
   FrameTarget createTarget(LogicalExtent extent) => _IoSurfaceRingTarget();
+
+  @override
+  LocationBackend createLocationBackend() => IosLocationBackend();
 }
 
 /// The frames a ring target holds acquired, oldest first: the last one is

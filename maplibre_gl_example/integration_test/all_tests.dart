@@ -23,6 +23,7 @@ import 'annotations_test.dart' as annotations;
 import 'attribution_test.dart' as attribution;
 import 'camera_target_bounds_test.dart' as camera_target_bounds;
 import 'camera_test.dart' as camera;
+import 'device_location_test.dart' as device_location;
 import 'feature_id_test.dart' as feature_id;
 import 'feature_hit_tolerance_test.dart' as feature_hit_tolerance;
 import 'geojson_query_test.dart' as geojson_query;
@@ -52,6 +53,7 @@ void main() {
   attribution.main();
   camera_target_bounds.main();
   camera.main();
+  device_location.main();
   feature_id.main();
   feature_hit_tolerance.main();
   geojson_query.main();

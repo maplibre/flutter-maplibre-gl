@@ -4,6 +4,7 @@
 
 #import "MapLibreGlNativePlugin.h"
 
+#import <CoreLocation/CoreLocation.h>
 #import <CoreVideo/CoreVideo.h>
 #import <IOSurface/IOSurfaceRef.h>
 #import <os/lock.h>
@@ -324,6 +325,11 @@ static const MapLibreGlNativeSymbol kSymbols[] = {
     {"maplibre_gl_native_present_texture", (void *)&maplibre_gl_native_present_texture},
     {"maplibre_gl_native_texture_slot_in_use", (void *)&maplibre_gl_native_texture_slot_in_use},
     {"maplibre_gl_native_dispose_texture", (void *)&maplibre_gl_native_dispose_texture},
+    {"maplibre_gl_native_location_start", (void *)&maplibre_gl_native_location_start},
+    {"maplibre_gl_native_location_stop", (void *)&maplibre_gl_native_location_stop},
+    {"maplibre_gl_native_heading_start", (void *)&maplibre_gl_native_heading_start},
+    {"maplibre_gl_native_heading_stop", (void *)&maplibre_gl_native_heading_stop},
+    {"maplibre_gl_native_location_last", (void *)&maplibre_gl_native_location_last},
     {NULL, NULL},
 };
 
@@ -477,4 +483,172 @@ void maplibre_gl_native_dispose_texture(int64_t engine_id, int64_t texture_id) {
     [registry unregisterTexture:texture_id];
     [plugin.cacheFlusher schedule];
   });
+}
+
+#pragma mark - Device location
+
+/// The one Core Location manager of the FFI engine, which only the main thread
+/// touches.
+@interface MLNGlDeviceLocation : NSObject <CLLocationManagerDelegate>
+@property(nonatomic, readonly) CLLocationManager *manager;
+@property(nonatomic) MapLibreGlNativeLocationCallback locationCallback;
+@property(nonatomic) MapLibreGlNativeHeadingCallback headingCallback;
+@end
+
+@implementation MLNGlDeviceLocation
+
++ (instancetype)shared {
+  static MLNGlDeviceLocation *shared;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    shared = [[MLNGlDeviceLocation alloc] init];
+  });
+  return shared;
+}
+
+- (instancetype)init {
+  if ((self = [super init])) {
+    _manager = [[CLLocationManager alloc] init];
+    _manager.delegate = self;
+#if TARGET_OS_IOS
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(deviceOrientationDidChange)
+                                               name:UIDeviceOrientationDidChangeNotification
+                                             object:nil];
+#endif
+  }
+  return self;
+}
+
+- (void)startLocation {
+  if (self.manager.authorizationStatus == kCLAuthorizationStatusNotDetermined) {
+    // As MLNMapView does. It raises an exception without the key; a log is
+    // enough here, and the updates never start.
+    if ([NSBundle.mainBundle objectForInfoDictionaryKey:@"NSLocationWhenInUseUsageDescription"]) {
+      [self.manager requestWhenInUseAuthorization];
+    } else {
+      NSLog(@"maplibre_gl_native: the app's Info.plist has no "
+            @"NSLocationWhenInUseUsageDescription, so it can't use the location.");
+    }
+  }
+  [self.manager startUpdatingLocation];
+}
+
+- (void)startHeading {
+#if TARGET_OS_IOS
+  if (!CLLocationManager.headingAvailable) return;
+  [self deviceOrientationDidChange];
+  [self.manager startUpdatingHeading];
+#endif
+}
+
+#if TARGET_OS_IOS
+/// Headings are measured from the top of the screen as the user holds it.
+- (void)deviceOrientationDidChange {
+  switch (UIDevice.currentDevice.orientation) {
+    case UIDeviceOrientationPortrait:
+    case UIDeviceOrientationPortraitUpsideDown:
+    case UIDeviceOrientationLandscapeLeft:
+    case UIDeviceOrientationLandscapeRight:
+      // The two enums share their values.
+      self.manager.headingOrientation = (CLDeviceOrientation)UIDevice.currentDevice.orientation;
+      break;
+    default:
+      break;
+  }
+}
+#endif
+
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
+  // The updates were already asked for; Core Location starts sending them
+  // once the app has the authorization. Ask again in case it dropped them.
+  if (self.locationCallback == NULL) return;
+  const CLAuthorizationStatus status = manager.authorizationStatus;
+  if (status == kCLAuthorizationStatusAuthorizedAlways ||
+      status == kCLAuthorizationStatusAuthorizedWhenInUse) {
+    [manager startUpdatingLocation];
+    if (self.headingCallback != NULL) [self startHeading];
+  }
+}
+
+- (void)locationManager:(CLLocationManager *)manager
+     didUpdateLocations:(NSArray<CLLocation *> *)locations {
+  MapLibreGlNativeLocationCallback callback = self.locationCallback;
+  if (callback == NULL) return;
+  for (CLLocation *location in locations) {
+    callback(location.coordinate.latitude, location.coordinate.longitude, location.altitude,
+             location.course, location.speed, location.horizontalAccuracy,
+             location.verticalAccuracy, location.timestamp.timeIntervalSince1970 * 1000);
+  }
+}
+
+#if TARGET_OS_IOS
+- (void)locationManager:(CLLocationManager *)manager didUpdateHeading:(CLHeading *)heading {
+  MapLibreGlNativeHeadingCallback callback = self.headingCallback;
+  if (callback == NULL) return;
+  callback(heading.trueHeading, heading.magneticHeading, heading.headingAccuracy, heading.x,
+           heading.y, heading.z, heading.timestamp.timeIntervalSince1970 * 1000);
+}
+#endif
+
+- (void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error {
+  // kCLErrorLocationUnknown is temporary and Core Location keeps trying; a
+  // denial ends with a change of authorization.
+}
+
+@end
+
+void maplibre_gl_native_location_start(MapLibreGlNativeLocationCallback callback,
+                                       bool high_accuracy, double distance_filter) {
+  RunOnMain(^{
+    MLNGlDeviceLocation *location = [MLNGlDeviceLocation shared];
+    location.manager.desiredAccuracy =
+        high_accuracy ? kCLLocationAccuracyBest : kCLLocationAccuracyHundredMeters;
+    location.manager.distanceFilter = distance_filter > 0 ? distance_filter : kCLDistanceFilterNone;
+    location.locationCallback = callback;
+    [location startLocation];
+  });
+}
+
+void maplibre_gl_native_location_stop(void) {
+  RunOnMain(^{
+    MLNGlDeviceLocation *location = [MLNGlDeviceLocation shared];
+    location.locationCallback = NULL;
+    [location.manager stopUpdatingLocation];
+  });
+}
+
+void maplibre_gl_native_heading_start(MapLibreGlNativeHeadingCallback callback) {
+  RunOnMain(^{
+    MLNGlDeviceLocation *location = [MLNGlDeviceLocation shared];
+    location.headingCallback = callback;
+    [location startHeading];
+  });
+}
+
+void maplibre_gl_native_heading_stop(void) {
+  RunOnMain(^{
+    MLNGlDeviceLocation *location = [MLNGlDeviceLocation shared];
+    location.headingCallback = NULL;
+#if TARGET_OS_IOS
+    [location.manager stopUpdatingHeading];
+#endif
+  });
+}
+
+bool maplibre_gl_native_location_last(double *out) {
+  __block CLLocation *last;
+  RunOnMain(^{
+    last = [MLNGlDeviceLocation shared].manager.location;
+  });
+  if (last == nil || out == NULL) return false;
+  out[0] = last.coordinate.latitude;
+  out[1] = last.coordinate.longitude;
+  out[2] = last.altitude;
+  out[3] = last.course;
+  out[4] = last.speed;
+  out[5] = last.horizontalAccuracy;
+  out[6] = last.verticalAccuracy;
+  out[7] = last.timestamp.timeIntervalSince1970 * 1000;
+  return true;
 }

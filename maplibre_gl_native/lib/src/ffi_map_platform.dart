@@ -76,6 +76,7 @@ class FfiMapPlatform extends MapLibrePlatform
     onTrackingChanged: (mode) => onCameraTrackingChangedPlatform(mode),
     onTrackingDismissed: () => onCameraTrackingDismissedPlatform(null),
     follow: _follow,
+    turn: _turn,
   );
 
   /// The view of the frame on screen.
@@ -358,6 +359,8 @@ class FfiMapPlatform extends MapLibrePlatform
     switch (event.type) {
       case mln.RuntimeEventType.mapStyleLoaded:
         unawaited(_loadAttributions());
+        // Android checks the location permission again with each style.
+        userLocation.retry();
         onMapStyleLoadedPlatform(null);
       case mln.RuntimeEventType.mapSourceChanged:
         unawaited(_loadAttributions());
@@ -938,7 +941,10 @@ class FfiMapPlatform extends MapLibrePlatform
   ) {
     final bearing = switch (mode) {
       MyLocationTrackingMode.trackingGps ||
-      MyLocationTrackingMode.trackingCompass => location.bearing,
+      MyLocationTrackingMode.trackingCompass => userLocation.bearingOf(
+        location,
+        forCamera: true,
+      ),
       _ => null,
     };
     unawaited(
@@ -972,12 +978,33 @@ class FfiMapPlatform extends MapLibrePlatform
     );
   }
 
+  /// Turns the camera to a new compass [bearing], in place, while tracking
+  /// with the compass.
+  void _turn(double bearing) => unawaited(
+    _whenSized(
+      (renderer) => renderer.map.updateCamera(
+        mln.CameraUpdate(
+          mode: mln.CameraUpdateMode.ease,
+          camera: mln.CameraOptions(bearing: bearing),
+          animation: const mln.AnimationOptions(durationMs: 100),
+        ),
+      ),
+    ).then<void>((_) {}, onError: (Object _) {}),
+  );
+
   @override
   Future<void> setManualLocation(ManualLocationUpdate update) async =>
       userLocation.setManual(update);
 
   @override
-  Future<LatLng?> requestMyLocationLatLng() async => userLocation.lastLatLng();
+  Future<LatLng?> requestMyLocationLatLng() async {
+    try {
+      return await userLocation.lastLatLng();
+    } on PlatformException {
+      // As with the SDK engine, a failed lookup reads as no known location.
+      return null;
+    }
+  }
 
   @override
   Future<void> updateMyLocationTrackingMode(
@@ -1019,10 +1046,16 @@ class FfiMapPlatform extends MapLibrePlatform
 
   /// Stops rendering; the map keeps its last frame on screen.
   @override
-  Future<void> pauseMap() async => (await _ready.future).paused = true;
+  Future<void> pauseMap() async {
+    userLocation.paused = true;
+    (await _ready.future).paused = true;
+  }
 
   @override
-  Future<void> resumeMap() async => (await _ready.future).paused = false;
+  Future<void> resumeMap() async {
+    userLocation.paused = false;
+    (await _ready.future).paused = false;
+  }
 
   @override
   Future<void> setMaximumFps(int fps) async {

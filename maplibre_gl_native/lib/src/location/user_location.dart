@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 
 /// The colors and parts of the puck, read from `MyLocationStyle.toJson()`.
@@ -59,19 +60,23 @@ final class PuckStyle {
   );
 }
 
-/// The user location of one map, fed by the app through
-/// `updateManualLocation`, with the rules and errors of the Android backend.
+/// The user location of one map, with the rules and errors of the Android
+/// backend.
 ///
-/// The engine has no location of its own: with `PlatformLocationSource`
-/// nothing reaches the map, and only a `ManualLocationSource` shows a puck.
+/// With `PlatformLocationSource` the locations come from the device, through
+/// the [DeviceLocation] that all maps share; with `ManualLocationSource` the
+/// app pushes them through `updateManualLocation`.
 final class UserLocationState extends ChangeNotifier {
   UserLocationState({
     required this.onLocation,
     required this.onTrackingChanged,
     required this.onTrackingDismissed,
     required this.follow,
+    this.turn,
     Duration Function()? clock,
-  }) : _clock = clock ?? _stopwatch();
+    DeviceLocation Function()? device,
+  }) : _clock = clock ?? _stopwatch(),
+       _device = device ?? (() => DeviceLocation.instance);
 
   static Duration Function() _stopwatch() {
     final watch = Stopwatch()..start();
@@ -103,10 +108,24 @@ final class UserLocationState extends ChangeNotifier {
   )
   follow;
 
+  /// Turns the camera to [bearing] in place, for a new compass heading while
+  /// tracking with the compass.
+  final void Function(double bearing)? turn;
+
   final Duration Function() _clock;
+  final DeviceLocation Function() _device;
 
   var _enabled = false;
   var _manualSource = false;
+  var _request = const LocationRequest();
+  var _paused = false;
+
+  /// The map's subscription to the device location, while it is on with the
+  /// platform source.
+  LocationSubscription? _subscription;
+
+  /// The last compass heading, in degrees clockwise from north.
+  double? _heading;
   MyLocationTrackingMode _trackingMode = MyLocationTrackingMode.none;
   MyLocationRenderMode _renderMode = MyLocationRenderMode.normal;
   var _style = const PuckStyle();
@@ -149,6 +168,9 @@ final class UserLocationState extends ChangeNotifier {
     if (options['locationSource'] case final String source) {
       _manualSource = source == 'manual';
     }
+    if (options['locationEngineProperties'] case final List<dynamic> values) {
+      _request = LocationRequest.fromOptions(values);
+    }
     if (options['myLocationRenderMode'] case final int index) {
       final mode = MyLocationRenderMode.values[index];
       changed |= mode != _renderMode;
@@ -175,6 +197,89 @@ final class UserLocationState extends ChangeNotifier {
     if (options['myLocationTrackingMode'] case final int index) {
       setTrackingMode(MyLocationTrackingMode.values[index]);
     }
+    if (const [
+      'locationSource',
+      'locationEngineProperties',
+      'myLocationEnabled',
+      'myLocationRenderMode',
+      'myLocationTrackingMode',
+    ].any(options.containsKey)) {
+      _subscribe();
+    }
+  }
+
+  /// Whether the map takes its locations from the device now.
+  bool get _fromDevice => _enabled && !_manualSource;
+
+  /// Whether a mode follows the compass, which then runs.
+  bool get _compass =>
+      _renderMode == MyLocationRenderMode.compass ||
+      _trackingMode == MyLocationTrackingMode.trackingCompass;
+
+  /// Subscribes to the device location, or updates or ends the subscription.
+  /// The updates try to start again each time, as Android checks the
+  /// location permission whenever the map asks for the location.
+  void _subscribe() {
+    final subscription = _subscription;
+    if (!_fromDevice) {
+      subscription?.cancel();
+      _subscription = null;
+      return;
+    }
+    if (subscription == null) {
+      _subscription = _device().subscribe(
+        request: _request,
+        onLocation: _push,
+        onHeading: _onHeading,
+        compass: _compass,
+      )..paused = _paused;
+    } else {
+      subscription.update(request: _request, compass: _compass);
+    }
+  }
+
+  /// The style loaded: the device location tries to start again, as on
+  /// Android.
+  void retry() => _subscription?.update();
+
+  /// Whether the map is paused, which stops its device location.
+  bool get paused => _paused;
+  set paused(bool value) {
+    _paused = value;
+    _subscription?.paused = value;
+  }
+
+  void _onHeading(double heading) {
+    _heading = heading;
+    if (!_enabled) return;
+    if (_trackingMode == MyLocationTrackingMode.trackingCompass &&
+        _location != null) {
+      turn?.call(heading);
+    }
+    notifyListeners();
+  }
+
+  /// The bearing that the puck's arrow ([forCamera] false) or the camera
+  /// ([forCamera] true) follows for [location]: the compass in the compass
+  /// modes while the device location has one, and the location's own
+  /// bearing, its course, otherwise.
+  double? bearingOf(UserLocation location, {bool forCamera = false}) {
+    final compass = forCamera
+        ? _trackingMode == MyLocationTrackingMode.trackingCompass
+        : _renderMode == MyLocationRenderMode.compass;
+    // iOS gives a negative course when it has none.
+    final course = switch (location.bearing) {
+      final double bearing when bearing >= 0 => bearing,
+      _ => null,
+    };
+    return compass && !_manualSource ? _heading ?? course : course;
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _subscription = null;
+    super.dispose();
   }
 
   /// `updateManualLocation`: keeps [update], and shows and reports it while
@@ -197,6 +302,12 @@ final class UserLocationState extends ChangeNotifier {
       timestamp: update.timestamp ?? DateTime.now(),
       heading: null,
     );
+    _push(location);
+  }
+
+  /// Keeps [location], and shows and reports it while `myLocationEnabled` is
+  /// on.
+  void _push(UserLocation location) {
     if (!_enabled) {
       _location = location;
       return;
@@ -238,14 +349,27 @@ final class UserLocationState extends ChangeNotifier {
   }
 
   /// `requestMyLocationLatLng`, with the errors of Android.
-  LatLng lastLatLng() {
-    if (!_enabled || !_manualSource) {
+  Future<LatLng> lastLatLng() async {
+    if (!_enabled ||
+        (!_manualSource && (_subscription == null || !_device().running))) {
       throw PlatformException(
         code: 'LOCATION_DISABLED',
         message: 'Location is disabled or location component is unavailable',
       );
     }
-    final location = _location;
+    UserLocation? location;
+    if (_manualSource) {
+      location = _location;
+    } else {
+      try {
+        location = await _device().lastKnown();
+      } on Object catch (e) {
+        throw PlatformException(
+          code: 'LOCATION_ENGINE_FAILURE',
+          message: 'Failed to get last location: $e',
+        );
+      }
+    }
     if (location == null) {
       throw PlatformException(
         code: 'LOCATION_UNAVAILABLE',
@@ -258,13 +382,15 @@ final class UserLocationState extends ChangeNotifier {
   /// Sets the tracking mode, reports it, and moves the camera to the shown
   /// location when it tracks.
   void setTrackingMode(MyLocationTrackingMode mode) {
-    if (mode == _trackingMode) return;
+    // Android checks the location permission again on every call.
+    if (mode == _trackingMode) return _subscribe();
     _trackingMode = mode;
     onTrackingChanged(mode);
     final location = _enabled ? _location : null;
     if (location != null && mode != MyLocationTrackingMode.none) {
       follow(location, mode, null);
     }
+    _subscribe();
     notifyListeners();
   }
 
@@ -274,6 +400,7 @@ final class UserLocationState extends ChangeNotifier {
     _trackingMode = MyLocationTrackingMode.none;
     onTrackingDismissed();
     onTrackingChanged(MyLocationTrackingMode.none);
+    _subscription?.update(compass: _compass);
     notifyListeners();
   }
 }
