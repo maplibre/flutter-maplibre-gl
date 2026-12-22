@@ -6,7 +6,9 @@
 
 import 'dart:async';
 
+import 'package:maplibre_gl_native/src/darwin/darwin_location.dart';
 import 'package:maplibre_gl_native/src/darwin/darwin_plugin.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
@@ -33,6 +35,9 @@ final class DarwinPlatform implements NativePlatform {
 
   @override
   FrameTarget createTarget(LogicalExtent extent) => _IoSurfaceRingTarget();
+
+  @override
+  LocationBackend createLocationBackend() => DarwinLocationBackend();
 }
 
 /// Renders on the map's core worker through Metal into a ring of

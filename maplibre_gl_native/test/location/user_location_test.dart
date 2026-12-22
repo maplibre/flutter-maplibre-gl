@@ -1,7 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_native/src/location/user_location.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
+
+import 'fakes.dart';
 
 void main() {
   late List<LatLng> reported;
@@ -10,6 +13,8 @@ void main() {
   late List<Duration?> glides;
   late int dismissed;
   late Duration now;
+  late List<double> turned;
+  late FakeBackend backend;
   late UserLocationState state;
 
   setUp(() {
@@ -19,6 +24,9 @@ void main() {
     glides = [];
     dismissed = 0;
     now = Duration.zero;
+    turned = [];
+    backend = FakeBackend();
+    final device = DeviceLocation(backend);
     state = UserLocationState(
       onLocation: (location) => reported.add(location.position),
       onTrackingChanged: modes.add,
@@ -27,7 +35,9 @@ void main() {
         followed.add((location.position, mode));
         glides.add(glide);
       },
+      turn: turned.add,
       clock: () => now,
+      device: () => device,
     );
   });
 
@@ -50,7 +60,7 @@ void main() {
     );
   });
 
-  test('a location pushed while off is kept, and reported once on', () {
+  test('a location pushed while off is kept, and reported once on', () async {
     state
       ..applyOptions({'locationSource': 'manual', 'myLocationEnabled': false})
       ..setManual(at(10, 20))
@@ -61,15 +71,15 @@ void main() {
     state.applyOptions({'myLocationEnabled': true});
     expect(reported, [const LatLng(11, 21)]);
     expect(state.shown?.position, const LatLng(11, 21));
-    expect(state.lastLatLng(), const LatLng(11, 21));
+    expect(await state.lastLatLng(), const LatLng(11, 21));
 
     state.setManual(at(12, 22));
     expect(reported.last, const LatLng(12, 22));
   });
 
-  test('requestMyLocationLatLng fails as on Android', () {
-    expect(
-      state.lastLatLng,
+  test('requestMyLocationLatLng fails as on Android', () async {
+    await expectLater(
+      state.lastLatLng(),
       throwsA(
         isA<PlatformException>().having(
           (e) => e.code,
@@ -79,8 +89,8 @@ void main() {
       ),
     );
     state.applyOptions({'locationSource': 'manual', 'myLocationEnabled': true});
-    expect(
-      state.lastLatLng,
+    await expectLater(
+      state.lastLatLng(),
       throwsA(
         isA<PlatformException>().having(
           (e) => e.code,
@@ -196,5 +206,108 @@ void main() {
 
     state.applyOptions({'myLocationStyle': const MyLocationStyle().toJson()});
     expect(state.style, const PuckStyle());
+  });
+
+  group('device location', () {
+    Matcher throwsCode(String code) => throwsA(
+      isA<PlatformException>().having((e) => e.code, 'code', code),
+    );
+
+    test('shows and reports each location while on', () {
+      state.applyOptions({'locationSource': 'platform'});
+      expect(backend.calls, isEmpty);
+      state.applyOptions({'myLocationEnabled': true});
+      expect(backend.calls, hasLength(1));
+      backend.onLocation!(fix(1));
+      expect(reported, [const LatLng(1, 9)]);
+      expect(state.shown?.position, const LatLng(1, 9));
+      state.applyOptions({'myLocationEnabled': false});
+      expect(backend.calls.last, 'stop');
+    });
+
+    test('takes the settings of LocationEnginePlatforms', () {
+      final properties = const LocationEnginePlatforms.android(
+        enableHighAccuracy: true,
+      ).toList();
+      state.applyOptions({
+        'myLocationEnabled': true,
+        'locationEngineProperties': properties,
+      });
+      expect(
+        backend.calls.single,
+        'start ${LocationRequest.fromOptions(properties)}',
+      );
+    });
+
+    test('a manual source stops the device location', () {
+      state.applyOptions({'myLocationEnabled': true});
+      state.applyOptions({'locationSource': 'manual'});
+      expect(backend.calls.last, 'stop');
+    });
+
+    test('a paused map stops it', () {
+      state.applyOptions({'myLocationEnabled': true});
+      state.paused = true;
+      expect(backend.calls.last, 'stop');
+      state.paused = false;
+      expect(backend.calls.last, startsWith('start'));
+    });
+
+    test('starts once the permission is there, when the map asks again', () {
+      backend.permitted = false;
+      state.applyOptions({'myLocationEnabled': true});
+      backend.permitted = true;
+      state.retry();
+      expect(backend.calls, hasLength(2));
+      backend.onLocation!(fix(2));
+      expect(reported, [const LatLng(2, 9)]);
+    });
+
+    test('the compass modes follow the compass, the GPS modes the course', () {
+      state.applyOptions({
+        'myLocationEnabled': true,
+        'myLocationRenderMode': MyLocationRenderMode.compass.index,
+      });
+      expect(backend.calls.last, 'startCompass');
+      backend.onLocation!(fix(1, bearing: 30));
+      expect(state.bearingOf(state.shown!), 30);
+      backend.onHeading!(120);
+      expect(state.bearingOf(state.shown!), 120);
+      expect(state.bearingOf(state.shown!, forCamera: true), 30);
+
+      state.setTrackingMode(MyLocationTrackingMode.trackingCompass);
+      expect(state.bearingOf(state.shown!, forCamera: true), 120);
+      backend.onHeading!(150);
+      expect(turned, [150]);
+
+      state
+        ..setTrackingMode(MyLocationTrackingMode.trackingGps)
+        ..applyOptions({
+          'myLocationRenderMode': MyLocationRenderMode.gps.index,
+        });
+      expect(backend.calls.last, 'stopCompass');
+      expect(state.bearingOf(state.shown!), 30);
+      expect(state.bearingOf(state.shown!, forCamera: true), 30);
+    });
+
+    test('requestMyLocationLatLng fails as on Android', () async {
+      await expectLater(state.lastLatLng(), throwsCode('LOCATION_DISABLED'));
+      backend.permitted = false;
+      state.applyOptions({'myLocationEnabled': true});
+      await expectLater(state.lastLatLng(), throwsCode('LOCATION_DISABLED'));
+      backend.permitted = true;
+      state.retry();
+      await expectLater(state.lastLatLng(), throwsCode('LOCATION_UNAVAILABLE'));
+      backend.lastKnownError = Exception('x');
+      await expectLater(
+        state.lastLatLng(),
+        throwsCode('LOCATION_ENGINE_FAILURE'),
+      );
+      backend.lastKnownError = null;
+      backend.platformLast = fix(7);
+      expect(await state.lastLatLng(), const LatLng(7, 9));
+      backend.onLocation!(fix(8));
+      expect(await state.lastLatLng(), const LatLng(8, 9));
+    });
   });
 }

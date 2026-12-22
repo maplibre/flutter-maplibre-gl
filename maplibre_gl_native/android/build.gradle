@@ -23,6 +23,12 @@ rootProject.allprojects {
 
 apply plugin: 'com.android.library'
 
+// The same switch as maplibre_gl: with maplibre_gl.playServicesLocation=false in the app's
+// gradle.properties nothing from Google is downloaded or compiled, and high accuracy uses the
+// platform LocationManager (#1014).
+def useGooglePlayServicesLocation =
+        project.findProperty('maplibre_gl.playServicesLocation')?.toString()?.trim() != 'false'
+
 // Same as maplibre_gl: apply KGP only when nothing registered Kotlin yet
 // (AGP 9 built-in Kotlin, or Flutter 3.44+ applying it for us).
 if (project.extensions.findByName('kotlin') == null) {
@@ -44,6 +50,17 @@ android {
     }
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
+        if (useGooglePlayServicesLocation) {
+            main.java.srcDirs += 'src/gms/kotlin'
+        }
+    }
+}
+
+dependencies {
+    // The versions of maplibre_gl, which already brings them into the app.
+    if (useGooglePlayServicesLocation) {
+        implementation 'com.google.android.gms:play-services-base:18.11.1'
+        implementation 'com.google.android.gms:play-services-location:21.4.0'
     }
 }
 

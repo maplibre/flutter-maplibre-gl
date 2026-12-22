@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_native/src/platform/android_platform.dart';
 import 'package:maplibre_gl_native/src/platform/darwin_platform.dart';
 import 'package:maplibre_gl_native/src/platform/desktop_platform.dart';
@@ -43,6 +44,9 @@ abstract interface class NativePlatform {
 
   /// The target that shows a map of [extent] in a Flutter texture.
   FrameTarget createTarget(LogicalExtent extent);
+
+  /// The device's location services.
+  LocationBackend createLocationBackend();
 }
 
 /// The device pixel size of [extent].

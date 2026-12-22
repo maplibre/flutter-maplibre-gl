@@ -78,9 +78,12 @@ updates:
         patterns:
           - "*"
 
-  # Android Gradle (core plugin module)
+  # Android Gradle (the plugin modules). maplibre_gl_native uses the same
+  # play-services versions as maplibre_gl, so both move in one update.
   - package-ecosystem: gradle
-    directory: /maplibre_gl/android
+    directories:
+      - /maplibre_gl/android
+      - /maplibre_gl_native/android
     schedule:
       interval: weekly
     groups:

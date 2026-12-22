@@ -67,6 +67,40 @@ bool maplibre_gl_native_texture_slot_in_use(int64_t engine_id,
 // two seconds later, when the plugin has it flushed.
 void maplibre_gl_native_dispose_texture(int64_t engine_id, int64_t texture_id);
 
+// The device location, from Core Location on the main thread. Each callback
+// may come from any thread.
+
+// A location: latitude, longitude, altitude, course, speed, horizontal and
+// vertical accuracy, and the time in milliseconds since the epoch, as Core
+// Location gives them, invalid values included.
+typedef void (*MapLibreGlNativeLocationCallback)(
+    double latitude, double longitude, double altitude, double course,
+    double speed, double horizontal_accuracy, double vertical_accuracy,
+    double time);
+
+// A heading: true and magnetic heading, accuracy, the raw geomagnetic x, y
+// and z, and the time in milliseconds since the epoch.
+typedef void (*MapLibreGlNativeHeadingCallback)(double true_heading,
+                                                double magnetic_heading,
+                                                double accuracy, double x,
+                                                double y, double z,
+                                                double time);
+
+// Starts the location updates, or changes their settings, as MLNMapView
+// does: it asks for "when in use" authorization if the user hasn't decided
+// yet, and the updates start once the app has it.
+void maplibre_gl_native_location_start(MapLibreGlNativeLocationCallback callback,
+                                       bool high_accuracy,
+                                       double distance_filter);
+void maplibre_gl_native_location_stop(void);
+void maplibre_gl_native_heading_start(MapLibreGlNativeHeadingCallback callback);
+void maplibre_gl_native_heading_stop(void);
+
+// Writes the last location Core Location knows into the 8 values of |out|,
+// in the order of MapLibreGlNativeLocationCallback. Returns false without
+// one.
+bool maplibre_gl_native_location_last(double *out);
+
 #if defined(__cplusplus)
 }  // extern "C"
 #endif

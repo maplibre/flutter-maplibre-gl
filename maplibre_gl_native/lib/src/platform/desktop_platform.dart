@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_gl_native/src/desktop/desktop_plugin.dart';
 import 'package:maplibre_gl_native/src/desktop/desktop_targets.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
@@ -43,6 +44,10 @@ final class DesktopPlatform implements NativePlatform {
   GpuDeviceHandle? get device => _gpuDevice.$1;
 
   var _reportedFallback = false;
+
+  /// Windows and Linux have no location service the engine reads.
+  @override
+  LocationBackend createLocationBackend() => const NoLocationBackend();
 
   @override
   FrameTarget createTarget(LogicalExtent extent) {

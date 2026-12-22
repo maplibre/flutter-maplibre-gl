@@ -1,4 +1,6 @@
+import 'package:maplibre_gl_native/src/android/android_location.dart';
 import 'package:maplibre_gl_native/src/android/android_surface.dart';
+import 'package:maplibre_gl_native/src/location/device_location.dart';
 import 'package:maplibre_gl_native/src/platform/frame_target.dart';
 import 'package:maplibre_gl_native/src/platform/native_platform.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
@@ -17,6 +19,9 @@ final class AndroidPlatform implements NativePlatform {
   late final GpuDeviceHandle device = GpuDeviceHandle.create(
     options: GpuDeviceOptions(backend: RenderBackend.openGl),
   );
+
+  @override
+  LocationBackend createLocationBackend() => AndroidLocationBackend();
 
   @override
   FrameTarget createTarget(LogicalExtent extent) {

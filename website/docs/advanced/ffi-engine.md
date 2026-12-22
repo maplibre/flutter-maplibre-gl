@@ -193,15 +193,24 @@ same on either engine.
 
 ### User location
 
-The engine has no location of its own. The puck shows only with
-`locationSource: ManualLocationSource()`, fed by `updateManualLocation`; with
-the device location nothing appears. The other [user location](user-location.md)
-calls, the tracking modes and their errors work as on Android.
+The device location comes from the same services as with the SDK engine:
+Android's location providers, or Google's fused location for
+`LocationPriority.highAccuracy` when the app has Play Services, and Core
+Location on iOS. The permissions are the same as well, and so are the
+[user location](user-location.md) calls, the tracking modes and their errors.
+`ManualLocationSource` works too.
+
+On macOS the location comes from Core Location as well, without a compass. Add
+`NSLocationUsageDescription` and `NSLocationWhenInUseUsageDescription` to the
+app's `Info.plist`, and give a sandboxed app the
+`com.apple.security.personal-information.location` entitlement. Windows and
+Linux have no location service the engine reads: the puck shows only with
+`ManualLocationSource`.
 
 Flutter draws the puck over the map, as the web does with markers, and it
-glides from one location to the next. The engine reads no compass: in the
-compass render and tracking modes, the arrow and the camera follow the
-`bearing` of each update.
+glides from one location to the next. In the compass render and tracking
+modes, the arrow and the camera follow the device compass, or the `bearing` of
+each update on a device without one.
 
 ## Frame pacing
 
