@@ -16,3 +16,8 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+
+# Repeated from the root file: the published package does not ship
+# ../analysis_options.yaml, and pub.dev checks formatting without it.
+formatter:
+  trailing_commas: preserve

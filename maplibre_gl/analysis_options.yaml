@@ -17,3 +17,8 @@ linter:
     # aliases exist so a rename does not break callers, and they are removed
     # deliberately, not on the next version bump.
     remove_deprecations_in_breaking_versions: false
+
+# Repeated from the root file: the published package does not ship
+# ../analysis_options.yaml, and pub.dev checks formatting without it.
+formatter:
+  trailing_commas: preserve
