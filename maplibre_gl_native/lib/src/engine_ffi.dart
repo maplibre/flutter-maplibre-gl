@@ -22,8 +22,11 @@ abstract final class MapLibreGlNative {
     // file as MapLibre Android and iOS.
     MapLibreGlobalPlatform.instance = FfiGlobalPlatform();
     // The device location of PlatformLocationSource, shared by every map.
-    DeviceLocation.locationBackend =
-        NativePlatform.current.createLocationBackend;
+    // Created now, not with the first map: it stops whatever a previous
+    // isolate left running, as after a hot restart, before the native side
+    // calls back into an isolate that is gone.
+    final location = NativePlatform.current.createLocationBackend();
+    DeviceLocation.locationBackend = () => location;
   }
 
   /// The frame counters of the map built last, or null without one. For

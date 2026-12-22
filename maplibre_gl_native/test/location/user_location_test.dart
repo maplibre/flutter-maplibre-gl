@@ -13,7 +13,6 @@ void main() {
   late List<Duration?> glides;
   late int dismissed;
   late Duration now;
-  late List<double> turned;
   late FakeBackend backend;
   late UserLocationState state;
 
@@ -24,7 +23,6 @@ void main() {
     glides = [];
     dismissed = 0;
     now = Duration.zero;
-    turned = [];
     backend = FakeBackend();
     final device = DeviceLocation(backend);
     state = UserLocationState(
@@ -35,7 +33,6 @@ void main() {
         followed.add((location.position, mode));
         glides.add(glide);
       },
-      turn: turned.add,
       clock: () => now,
       device: () => device,
     );
@@ -263,6 +260,25 @@ void main() {
       expect(reported, [const LatLng(2, 9)]);
     });
 
+    test('a heading during a glide turns the camera on its way', () {
+      state.applyOptions({
+        'myLocationEnabled': true,
+        'myLocationTrackingMode': MyLocationTrackingMode.trackingCompass.index,
+      });
+      backend.onLocation!(fix(1));
+      now = const Duration(seconds: 1);
+      backend.onLocation!(fix(2));
+      followed.clear();
+      glides.clear();
+
+      now = const Duration(milliseconds: 1300);
+      backend.onHeading!(90);
+      expect(followed, [
+        (const LatLng(2, 9), MyLocationTrackingMode.trackingCompass),
+      ]);
+      expect(glides, [const Duration(milliseconds: 800)]);
+    });
+
     test('the compass modes follow the compass, the GPS modes the course', () {
       state.applyOptions({
         'myLocationEnabled': true,
@@ -277,8 +293,15 @@ void main() {
 
       state.setTrackingMode(MyLocationTrackingMode.trackingCompass);
       expect(state.bearingOf(state.shown!, forCamera: true), 120);
+      followed.clear();
+      glides.clear();
       backend.onHeading!(150);
-      expect(turned, [150]);
+      // The camera keeps going to the location while it turns.
+      expect(followed, [
+        (const LatLng(1, 9), MyLocationTrackingMode.trackingCompass),
+      ]);
+      expect(glides, [const Duration(milliseconds: 100)]);
+      expect(state.bearingOf(state.shown!, forCamera: true), 150);
 
       state
         ..setTrackingMode(MyLocationTrackingMode.trackingGps)
