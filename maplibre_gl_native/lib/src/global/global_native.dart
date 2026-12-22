@@ -37,6 +37,10 @@ abstract interface class OfflineStore {
 
   Future<void> clearAmbientCache();
 
+  /// Makes the ambient cache stale: maps check each resource with the
+  /// server when they next use it.
+  Future<void> invalidateAmbientCache();
+
   Future<void> setMaximumAmbientCacheSize(int bytes);
 
   /// Deletes every region and the ambient cache.
@@ -229,6 +233,10 @@ final class RuntimeOfflineStore implements OfflineStore {
   @override
   Future<void> clearAmbientCache() async => (await _handle)
       .runCacheDatabaseOperation(mln.CacheDatabaseOperation.clear);
+
+  @override
+  Future<void> invalidateAmbientCache() async => (await _handle)
+      .runCacheDatabaseOperation(mln.CacheDatabaseOperation.invalidate);
 
   @override
   Future<void> setMaximumAmbientCacheSize(int bytes) async {

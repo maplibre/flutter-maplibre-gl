@@ -63,8 +63,6 @@ On web and desktop the call does nothing, so it is safe in shared code.
 
 - User location shows only with `ManualLocationSource`: the engine reads no
   device location.
-- `setCustomHeaders`, `getCustomHeaders` and `invalidateAmbientCache` throw
-  `UnimplementedError`.
 - `setOfflineMaxConcurrentRequests` checks its arguments and has no effect.
 - `setSky`, `setTerrain` and `setProjection` are not supported, as with the
   SDK engine.
