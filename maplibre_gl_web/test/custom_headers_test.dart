@@ -11,7 +11,7 @@ Matcher _unsupported(String call) => throwsA(
   isA<UnsupportedError>().having(
     (e) => e.message,
     'message',
-    allOf(contains(call), contains('Android and iOS')),
+    allOf(contains(call), contains('Android, iOS and desktop')),
   ),
 );
 
