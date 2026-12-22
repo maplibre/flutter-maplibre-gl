@@ -184,7 +184,9 @@ jobs:
 
   # Android and iOS run the suite on both backends: the default SDK one and
   # the FFI one (maplibre_gl_native, --dart-define=FFI=true). Both block the
-  # merge. The FFI leg stops after an hour, so a hang fails fast.
+  # merge. The tests take about 15 minutes, so they stop after an hour: an app
+  # that hangs after the build fails fast instead of holding the runner for six
+  # hours.
   integration-android:
     name: "Integration tests (Android emulator, ${{ matrix.backend }})"
     needs: changes
@@ -215,7 +217,7 @@ jobs:
           run-bootstrap: true
       - name: Run integration tests
         id: tests
-        timeout-minutes: ${{ matrix.backend == 'ffi' && 60 || 360 }}
+        timeout-minutes: 60
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -356,7 +358,7 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Run integration tests
         id: tests
-        timeout-minutes: ${{ matrix.backend == 'ffi' && 60 || 360 }}
+        timeout-minutes: 60
         working-directory: maplibre_gl_example
         run: flutter test integration_test/all_tests.dart -d ${{ steps.simulator.outputs.udid }} --dart-define=FFI=${{ matrix.backend == 'ffi' }}
 
