@@ -252,7 +252,7 @@ await controller.setCustomHeaders(
 );
 ```
 
-Headers are sent with all tile requests from that point forward. The second argument is a list of regular expressions: pass patterns there to restrict the headers to matching URLs. Android and iOS only: the call throws `UnimplementedError` on web. For headers that apply to every map in the process, use the top-level `setHttpHeaders` function.
+Headers are sent with all tile requests from that point forward. The second argument is a list of regular expressions: pass patterns there to restrict the headers to matching URLs. Not available on web, where the call throws `UnsupportedError`. For headers that apply to every map in the process, use the top-level `setHttpHeaders` function.
 
 ## Current style info
 

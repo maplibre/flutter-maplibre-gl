@@ -2,7 +2,8 @@
 // out.
 //
 // Covered: setHttpHeaders adding headers to every request until they are
-// cleared, a User-Agent among them replacing the default one, and
+// cleared, a User-Agent among them replacing the default one,
+// setCustomHeaders adding its headers only where its filter matches, and
 // forceOnlineMode taking the network back after setOffline(true).
 //
 // The tiles come from a server inside the test process, which needs dart:io:
@@ -102,6 +103,76 @@ void main() {
     for (final headers in server.tileHeaders) {
       expect(headers[_header], 'two', reason: '$headers');
       expect(headers['user-agent'], 'integration-test', reason: '$headers');
+    }
+  });
+
+  testWidgets('setCustomHeaders adds its headers only to the requests its '
+      'filter matches', (tester) async {
+    final controller = await pumpMap(tester);
+    if (kIsWeb) {
+      await expectFails(
+        tester,
+        controller.setCustomHeaders({_header: 'custom'}, []),
+        'setCustomHeaders',
+        isUnsupportedError,
+      );
+      return;
+    }
+    final server = await TileServer.start(tileBytes: 256);
+    addTearDown(server.close);
+
+    try {
+      await pumpUntil(
+        tester,
+        controller.setCustomHeaders({_header: 'custom'}, ['/no-such-path/']),
+        'setCustomHeaders with a filter that matches nothing',
+      );
+      await _showTiles(tester, controller, server);
+      await pumpUntilTrue(
+        tester,
+        () => server.tileRequests > 0,
+        'tile requests',
+        timeout: const Duration(seconds: 20),
+      );
+      for (final headers in server.tileHeaders) {
+        expect(headers, isNot(contains(_header)), reason: '$headers');
+      }
+
+      await pumpUntil(
+        tester,
+        controller.setCustomHeaders({_header: 'custom'}, ['/tiles/']),
+        'setCustomHeaders with a filter that matches the tiles',
+      );
+      expect(
+        await pumpUntil(
+          tester,
+          controller.getCustomHeaders(),
+          'getCustomHeaders',
+        ),
+        {_header: 'custom'},
+      );
+      server.tileHeaders.clear();
+      // Tiles the map has not asked for yet.
+      await pumpUntil(
+        tester,
+        controller.moveCamera(CameraUpdate.zoomTo(5)),
+        'moveCamera',
+      );
+      await pumpUntilTrue(
+        tester,
+        () => server.tileHeaders.isNotEmpty,
+        'tile requests after the matching filter',
+        timeout: const Duration(seconds: 20),
+      );
+      for (final headers in server.tileHeaders) {
+        expect(headers[_header], 'custom', reason: '$headers');
+      }
+    } finally {
+      await pumpUntil(
+        tester,
+        controller.setCustomHeaders({}, []),
+        'setCustomHeaders cleared',
+      );
     }
   });
 

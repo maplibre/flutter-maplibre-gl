@@ -465,6 +465,20 @@ void main() {
       );
     });
 
+    test(
+      'invalidates the cache and maps failures to AMBIENT_CACHE_ERROR',
+      () async {
+        await platform.invalidateAmbientCache();
+        expect(store().calls, contains('invalidateAmbientCache()'));
+        store().failures['invalidateAmbientCache'] =
+            const mln.MaplibreException(mln.Status.nativeError, 'busy');
+        await expectLater(
+          platform.invalidateAmbientCache(),
+          throwsA(platformError('AMBIENT_CACHE_ERROR', 'busy')),
+        );
+      },
+    );
+
     test('rejects a negative size', () async {
       await platform.setMaximumAmbientCacheSize(0);
       await expectLater(

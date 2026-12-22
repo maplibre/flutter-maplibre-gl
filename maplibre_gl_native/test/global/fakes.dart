@@ -157,6 +157,10 @@ final class FakeStore implements OfflineStore {
   Future<void> clearAmbientCache() async => _enter('clearAmbientCache()');
 
   @override
+  Future<void> invalidateAmbientCache() async =>
+      _enter('invalidateAmbientCache()');
+
+  @override
   Future<void> setMaximumAmbientCacheSize(int bytes) async =>
       _enter('setMaximumAmbientCacheSize($bytes)');
 

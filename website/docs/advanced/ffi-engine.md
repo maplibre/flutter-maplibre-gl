@@ -165,8 +165,9 @@ ones the C library manages itself: `Host`, `Accept-Encoding`, `Connection`,
 a warning in the log, and the rest are sent. A `User-Agent` replaces the
 library's own, as with the SDK engine.
 
-The per-map `setCustomHeaders` is not implemented yet: use `setHttpHeaders`,
-which applies to every map and has no URL filter.
+`setCustomHeaders` works as with the SDK engine: its headers go with the
+requests whose URL matches the filter, for every map, and replace a header of
+the same name from `setHttpHeaders`.
 
 ### Offline downloads
 
@@ -201,18 +202,6 @@ Flutter draws the puck over the map, as the web does with markers, and it
 glides from one location to the next. The engine reads no compass: in the
 compass render and tracking modes, the arrow and the camera follow the
 `bearing` of each update.
-
-### Calls not implemented yet
-
-These controller calls throw `UnimplementedError` on the FFI engine:
-
-| Area | Calls |
-| --- | --- |
-| Network and cache | `setCustomHeaders`, `getCustomHeaders`, `invalidateAmbientCache` |
-
-Everything else, including camera, gestures, style, sources, layers, images,
-feature state, queries, snapshots and the offline functions, works as with the
-SDK engine.
 
 ## Frame pacing
 

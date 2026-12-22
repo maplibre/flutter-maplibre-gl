@@ -8,12 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_gl_native/src/camera_codec.dart';
 import 'package:maplibre_gl_native/src/features/feature_api.dart';
+import 'package:maplibre_gl_native/src/global/ffi_global_platform.dart';
 import 'package:maplibre_gl_native/src/map_gestures.dart';
 import 'package:maplibre_gl_native/src/map_host.dart';
 import 'package:maplibre_gl_native/src/frame_pacing.dart';
 import 'package:maplibre_gl_native/src/location/location_puck.dart';
 import 'package:maplibre_gl_native/src/location/user_location.dart';
 import 'package:maplibre_gl_native/src/map_renderer.dart';
+import 'package:maplibre_gl_native/src/native_runtimes.dart';
 import 'package:maplibre_gl_native/src/ornaments/ornaments.dart';
 import 'package:maplibre_gl_native/src/size_gate.dart';
 import 'package:maplibre_gl_native/src/style/style_api.dart';
@@ -1039,6 +1041,32 @@ class FfiMapPlatform extends MapLibrePlatform
   @override
   Future<void> forceOnlineMode() async =>
       mln.setNetworkMode(mln.NetworkMode.online);
+
+  /// Sets headers for the requests whose URL matches [filter], for every map
+  /// in the app, as the SDKs do.
+  @override
+  Future<void> setCustomHeaders(
+    Map<String, String> headers,
+    List<String> filter,
+  ) => NativeRuntimes.setCustomHeaders(headers, filter);
+
+  /// The headers of the last [setCustomHeaders], without the global ones.
+  @override
+  Future<Map<String, String>> getCustomHeaders() async =>
+      Map.of(NativeRuntimes.customHeaders);
+
+  /// Makes the ambient cache stale, for every map, as the SDKs do: maps check
+  /// each resource with the server when they next use it.
+  @override
+  Future<void> invalidateAmbientCache() =>
+      (MapLibreGlobalPlatform.instance as FfiGlobalPlatform)
+          .invalidateAmbientCache();
+
+  /// Empties the ambient cache, for every map, as the top-level
+  /// `clearAmbientCache` does.
+  @override
+  Future<void> clearAmbientCache() =>
+      MapLibreGlobalPlatform.instance.clearAmbientCache();
 
   /// Sets the map padding that moves the map's center, as the SDKs do.
   @override

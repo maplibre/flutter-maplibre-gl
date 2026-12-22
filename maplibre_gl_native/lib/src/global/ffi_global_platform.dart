@@ -361,6 +361,12 @@ final class FfiGlobalPlatform extends MapLibreGlobalPlatform {
   Future<void> clearAmbientCache() =>
       _call(OfflineErrors.ambientCacheError, _store.clearAmbientCache);
 
+  /// Makes the ambient cache stale, for the controller's
+  /// `invalidateAmbientCache`: maps check each resource with the server when
+  /// they next use it, as with the SDKs.
+  Future<void> invalidateAmbientCache() =>
+      _call(OfflineErrors.ambientCacheError, _store.invalidateAmbientCache);
+
   @override
   Future<void> setMaximumAmbientCacheSize(int bytes) async {
     checkAmbientCacheSize(bytes);

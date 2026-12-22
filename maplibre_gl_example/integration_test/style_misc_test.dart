@@ -624,6 +624,23 @@ void main() {
     await pumpUntil(tester, clearAmbientCache(), 'clearAmbientCache');
   });
 
+  testWidgets('the controller invalidateAmbientCache and clearAmbientCache '
+      'complete', (tester) async {
+    final controller = await pumpMap(tester);
+
+    // On web, where there is no cache, both do nothing.
+    await pumpUntil(
+      tester,
+      controller.invalidateAmbientCache(),
+      'invalidateAmbientCache',
+    );
+    await pumpUntil(
+      tester,
+      controller.clearAmbientCache(),
+      'controller clearAmbientCache',
+    );
+  });
+
   testWidgets('setOffline works on Android and is unsupported elsewhere', (
     tester,
   ) async {
