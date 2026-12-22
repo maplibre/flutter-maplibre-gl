@@ -228,12 +228,14 @@ jobs:
           working-directory: maplibre_gl_example
           # device_location_test.dart needs a location and the permission to
           # read it: the loop grants it once the app is installed and sends a
-          # GPS fix each second. The GitHub reporter shows little of a run that
-          # fails without a failed test, so a JSON report and the device log
-          # go up with it.
+          # GPS fix each second. The action runs each script line in its own
+          # shell, so the loop and the tests share one line. The GitHub
+          # reporter shows little of a run that fails without a failed test,
+          # so a JSON report, the device log and the location state go up
+          # with it.
           script: |
-            (while true; do adb shell pm grant org.maplibre.example android.permission.ACCESS_FINE_LOCATION; adb emu geo fix 12.4964 41.9028; sleep 1; done) > /dev/null 2>&1 &
-            flutter test integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }} --dart-define=DEVICE_LOCATION=41.9028,12.4964 --file-reporter json:build/test-report.json || { adb logcat -d > build/logcat.txt; exit 1; }
+            mkdir -p build && adb shell cmd location set-location-enabled true
+            (while true; do adb shell pm grant org.maplibre.example android.permission.ACCESS_FINE_LOCATION; adb emu geo fix 12.4964 41.9028; sleep 1; done) > build/location-loop.txt 2>&1 & flutter test integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }} --dart-define=DEVICE_LOCATION=41.9028,12.4964 --file-reporter json:build/test-report.json || { adb logcat -d > build/logcat.txt; adb shell dumpsys location > build/location.txt; exit 1; }
       - name: Upload the test report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -242,6 +244,8 @@ jobs:
           path: |
             maplibre_gl_example/build/test-report.json
             maplibre_gl_example/build/logcat.txt
+            maplibre_gl_example/build/location.txt
+            maplibre_gl_example/build/location-loop.txt
           if-no-files-found: ignore
 
   build-android:
