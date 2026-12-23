@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'package:ffi/ffi.dart';
 import 'package:maplibre_gl_native/src/darwin/darwin_plugin.dart';
 import 'package:maplibre_gl_native/src/location/device_location.dart';
+import 'package:maplibre_gl_native/src/location/native_fixes.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 
 typedef _LocationCallback =
@@ -77,7 +78,7 @@ final class DarwinLocationBackend implements LocationBackend {
           double verticalAccuracy,
           double time,
         ) => _onLocation?.call(
-          _userLocation([
+          iosLocation([
             latitude,
             longitude,
             altitude,
@@ -101,17 +102,16 @@ final class DarwinLocationBackend implements LocationBackend {
         double time,
       ) {
         if (_onHeading == null) return;
-        _lastHeading = UserHeading(
-          magneticHeading: magneticHeading,
-          trueHeading: trueHeading,
-          headingAccuracy: accuracy,
-          x: x,
-          y: y,
-          z: z,
-          timestamp: DateTime.fromMillisecondsSinceEpoch(time.toInt()),
-        );
-        // A negative true heading is invalid, as without the location.
-        _onHeading?.call(trueHeading >= 0 ? trueHeading : magneticHeading);
+        final heading = _lastHeading = iosHeading([
+          trueHeading,
+          magneticHeading,
+          accuracy,
+          x,
+          y,
+          z,
+          time,
+        ]);
+        _onHeading?.call(compassDegrees(heading));
       })..keepIsolateAlive = false;
 
   @override
@@ -154,23 +154,9 @@ final class DarwinLocationBackend implements LocationBackend {
     final values = calloc<Double>(8);
     try {
       if (!_last(values)) return null;
-      return _userLocation([for (var i = 0; i < 8; i++) values[i]], null);
+      return iosLocation([for (var i = 0; i < 8; i++) values[i]], null);
     } finally {
       calloc.free(values);
     }
   }
 }
-
-/// A location of the plugin, with Core Location's values as MapLibre iOS
-/// reports them, invalid course and speed included.
-UserLocation _userLocation(List<double> values, UserHeading? heading) =>
-    UserLocation(
-      position: LatLng(values[0], values[1]),
-      altitude: values[2],
-      bearing: values[3],
-      speed: values[4],
-      horizontalAccuracy: values[5],
-      verticalAccuracy: values[6],
-      timestamp: DateTime.fromMillisecondsSinceEpoch(values[7].toInt()),
-      heading: heading,
-    );

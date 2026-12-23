@@ -1262,7 +1262,7 @@ class _FfiMapViewState extends State<_FfiMapView> {
         fit: StackFit.expand,
         children: [
           MapGestures(
-            map: renderer.map,
+            recognizer: () => GestureSink.native(renderer.map),
             flags: platform.gestureFlags,
             onTap: platform._onTap,
             onLongPress: platform._onLongPress,

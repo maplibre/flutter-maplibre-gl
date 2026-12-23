@@ -44,7 +44,7 @@ final class GestureFlags extends ChangeNotifier {
 /// release glide, the snap to north and the easing of discrete zooms.
 class MapGestures extends StatefulWidget {
   const MapGestures({
-    required this.map,
+    required this.recognizer,
     required this.flags,
     required this.child,
     this.onTap,
@@ -55,7 +55,9 @@ class MapGestures extends StatefulWidget {
     super.key,
   });
 
-  final MapHandle map;
+  /// Makes the recognizer the steps go to, once, when the widget is first
+  /// built: [GestureSink.native] for the map's own.
+  final GestureSink Function() recognizer;
   final GestureFlags flags;
   final Widget child;
 
@@ -73,6 +75,32 @@ class MapGestures extends StatefulWidget {
 
   @override
   State<MapGestures> createState() => _MapGesturesState();
+}
+
+/// The recognizer [MapGestures] hands its steps to: the map's native one,
+/// or a stand-in in tests.
+abstract interface class GestureSink {
+  /// The native recognizer of [map].
+  factory GestureSink.native(MapHandle map) =>
+      _NativeGestureSink(map.gestureRecognizerCreate());
+
+  /// Handles one input at [timeMs], on a clock that only goes forward.
+  GestureResult handle(GestureInput input, double timeMs);
+
+  void dispose();
+}
+
+final class _NativeGestureSink implements GestureSink {
+  _NativeGestureSink(this._handle);
+
+  final GestureRecognizerHandle _handle;
+
+  @override
+  GestureResult handle(GestureInput input, double timeMs) =>
+      _handle.handle(input, timeMs);
+
+  @override
+  void dispose() => _handle.dispose();
 }
 
 /// How [MapGestures] hands one-finger drags to the features under them.
@@ -99,8 +127,7 @@ final class FeatureDragHooks {
 enum _TwoFingerMode { undecided, transform, tilt }
 
 class _MapGesturesState extends State<MapGestures> {
-  late final GestureRecognizerHandle _recognizer = widget.map
-      .gestureRecognizerCreate();
+  late final GestureSink _recognizer = widget.recognizer();
 
   /// The inputs' clock, which only goes forward.
   final _clock = Stopwatch()..start();
