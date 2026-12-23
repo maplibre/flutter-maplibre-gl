@@ -88,11 +88,11 @@ android {
         // One literal line per artifact, so that Dependabot and scripts/lib/generate.dart can
         // read the version. Keep the three versions equal.
         if (mapLibreRenderer == 'vulkan') {
-            implementation 'org.maplibre.gl:android-sdk-vulkan:13.7.1'
+            implementation 'org.maplibre.gl:android-sdk-vulkan:13.8.0'
         } else if (mapLibreRenderer == 'auto') {
-            implementation 'org.maplibre.gl:android-sdk-vulkan-opengl:13.7.1'
+            implementation 'org.maplibre.gl:android-sdk-vulkan-opengl:13.8.0'
         } else {
-            implementation 'org.maplibre.gl:android-sdk-opengl:13.7.1'
+            implementation 'org.maplibre.gl:android-sdk-opengl:13.8.0'
         }
         implementation 'com.squareup.okhttp3:okhttp:5.4.0'
         // Google Play Services location gives high accuracy the fused provider. FOSS builds, such
