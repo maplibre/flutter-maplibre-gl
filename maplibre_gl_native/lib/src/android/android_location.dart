@@ -5,6 +5,7 @@
 import 'package:jni/_internal.dart' as jni$_;
 import 'package:jni/jni.dart';
 import 'package:maplibre_gl_native/src/location/device_location.dart';
+import 'package:maplibre_gl_native/src/location/native_fixes.dart';
 import 'package:maplibre_gl_platform_interface/maplibre_gl_platform_interface.dart';
 
 /// The Kotlin `DeviceLocationApi`, reached through package:jni.
@@ -45,7 +46,7 @@ final class AndroidLocationBackend implements LocationBackend {
   void Function(double heading)? _onHeading;
 
   late final JObject _listener = _implement(
-    onLocation: (values) => _onLocation?.call(_location(values)),
+    onLocation: (values) => _onLocation?.call(androidLocation(values)),
     onHeading: (heading) => _onHeading?.call(heading),
   );
 
@@ -87,25 +88,14 @@ final class AndroidLocationBackend implements LocationBackend {
     // A null Java reference: the platform knows no location.
     if (values.reference.isNull) return null;
     try {
-      return _location([for (var i = 0; i < values.length; i++) values[i]]);
+      return androidLocation([
+        for (var i = 0; i < values.length; i++) values[i],
+      ]);
     } finally {
       values.release();
     }
   }
 }
-
-/// A location of `DeviceLocationListener.onLocation`.
-UserLocation _location(List<double> values) => UserLocation(
-  position: LatLng(values[0], values[1]),
-  altitude: values[2],
-  bearing: values[3],
-  speed: values[4],
-  horizontalAccuracy: values[5],
-  verticalAccuracy: values[6].isNaN ? null : values[6],
-  timestamp: DateTime.fromMillisecondsSinceEpoch(values[7].toInt()),
-  // Android reports no compass heading with the location.
-  heading: null,
-);
 
 final class _Listener {
   _Listener(this.onLocation, this.onHeading);
