@@ -92,7 +92,6 @@ one of these problems:
 | Problem | `surface` | `composition` | What it costs |
 |---|---|---|---|
 | The map stutters or flashes on fast camera moves | `textureView` | `flutter` | The map draws more slowly. On some devices, map updates show up late. |
-| The map stays black after the app returns from the background, until it is touched ([#1228](https://github.com/maplibre/flutter-maplibre-gl/issues/1228)) | `textureView` | `flutter` | Same as above. |
 | Map updates show up late, only when something else on screen moves | `surfaceView` or `textureView` | `hybridComposition` | Flutter renders more slowly while the map is visible, especially on Android 9 and older and on low-end devices. |
 | Widgets behind the map should show through it | `translucentTextureView` | `flutter` | Like `textureView`, plus blending the map with what is behind it. |
 
