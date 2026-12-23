@@ -1,5 +1,14 @@
 # Migration Guide
 
+## Upgrading to 0.28.2
+
+No code changes: update the version.
+
+```yaml
+dependencies:
+  maplibre_gl: ^0.28.2
+```
+
 ## Upgrading to 0.28.1
 
 Bug fixes only: update the version, no code changes needed.
@@ -313,6 +322,7 @@ What each release was about, most recent first. Full details live in the [CHANGE
 
 | Version | Highlights |
 |---------|------------|
+| [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/releases/tag/v0.28.2) | Patch: `addImage` images kept on Android and iOS, published code matches `dart format` on Flutter 3.50, usage examples for the platform packages. No API changes. |
 | [0.28.1](https://github.com/maplibre/flutter-maplibre-gl/releases/tag/v0.28.1) | Patch: web location puck in tracking mode none, iOS snapshots, Android CJK fonts, no more deprecated `material.dart` import. No API changes. |
 | [0.28.0](https://github.com/maplibre/flutter-maplibre-gl/releases/tag/v0.28.0) | Behavioral parity across Android, iOS and web: shared error codes, layer filters, camera updates, queries and feature drag. Newer MapLibre on every platform. Breaking: `setLayerFilter` returns `Future<void>` and iOS error codes are renamed; see [Upgrading to 0.28.0](#upgrading-to-0280). |
 | [0.27.1](https://github.com/maplibre/flutter-maplibre-gl/releases/tag/v0.27.1) | Patch: fixes the Android build failure on Flutter 3.44 templates, an iOS crash on the custom-header path, and offline regions whose bounds sit on whole degrees. No API changes. |
