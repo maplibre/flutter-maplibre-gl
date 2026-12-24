@@ -4470,6 +4470,12 @@ final class MapLibreMapController
           return;
         }
         mapView.invalidate();
+        // invalidate() only redraws the Android view. Ask MapLibre for a new
+        // frame too: with symbol placement transitions off, nothing else does
+        // until the camera moves, and the map stays black (#1228).
+        if (mapLibreMap != null) {
+          mapLibreMap.triggerRepaint();
+        }
       }
     });
   }
