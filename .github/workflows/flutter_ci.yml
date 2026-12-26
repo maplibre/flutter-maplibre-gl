@@ -211,7 +211,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           working-directory: maplibre_gl_example
-          script: flutter test integration_test/all_tests.dart -d emulator-5554
+          script: flutter test --reporter expanded integration_test/all_tests.dart -d emulator-5554
 
   build-android:
     name: "Build Android apk"
@@ -311,6 +311,22 @@ jobs:
         with:
           channel: stable
           cache: true
+      # Without it Flutter can launch the app before it reads the simulator log,
+      # miss the VM service URL and wait for it forever. Fixed in Flutter 3.52
+      # (flutter/flutter#193142): drop this step once stable has it.
+      - name: Patch Flutter to wait for the simulator log
+        working-directory: ${{ env.FLUTTER_ROOT }}
+        run: |
+          if grep -q 'logReader._ready' packages/flutter_tools/lib/src/ios/simulators.dart; then
+            echo "::notice::This Flutter already waits for the simulator log: remove this step."
+            exit 0
+          fi
+          patch="$RUNNER_TEMP/simulator-log.patch"
+          curl -fsSL --retry 3 -o "$patch" \
+            https://github.com/flutter/flutter/commit/c3ed85ef987759ee54a6bce275490cde2a238dc1.patch
+          git apply --include='*/ios/simulators.dart' "$patch"
+          # Makes the flutter command rebuild itself from the patched source.
+          rm -f bin/cache/flutter_tools.stamp
       - uses: bluefireteam/melos-action@v3
         with:
           run-bootstrap: true
@@ -327,7 +343,7 @@ jobs:
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Run integration tests
         working-directory: maplibre_gl_example
-        run: flutter test integration_test/all_tests.dart -d ${{ steps.simulator.outputs.udid }}
+        run: flutter test --reporter expanded integration_test/all_tests.dart -d ${{ steps.simulator.outputs.udid }}
 
   # On main, build web in release mode and upload it so the docs deploy can
   # reuse it (no second web build). On PRs/other branches, a plain web build:
