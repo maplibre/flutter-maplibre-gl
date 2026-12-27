@@ -9,7 +9,7 @@ dependencies:
   maplibre_gl: ^0.28.2
 ```
 
-On Android and iOS, images added with `addImage` now stay until the style changes. If your app adds them again after a pan or zoom, you can remove that workaround (#1220).
+On Android and iOS, icons generated at runtime and added with `addImage`, such as cluster badges, no longer disappear after a pan or zoom (#1220).
 
 ## Upgrading to 0.28.1
 
