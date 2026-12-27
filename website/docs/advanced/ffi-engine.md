@@ -49,7 +49,7 @@ from GitHub:
 
 ```yaml title="pubspec.yaml"
 dependencies:
-  maplibre_gl: ^0.28.1
+  maplibre_gl: ^0.28.2
   maplibre_gl_native:
     git:
       url: https://github.com/maplibre/flutter-maplibre-gl

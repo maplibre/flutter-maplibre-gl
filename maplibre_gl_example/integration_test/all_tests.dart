@@ -13,6 +13,8 @@
 // not included: it imports package:web, which does not compile for Android
 // or iOS, so CI runs it on its own on web. ambient_cache_size_test.dart runs
 // first, so its database reset happens before any other map uses the store.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
 import 'package:maplibre_gl_native/maplibre_gl_native.dart';
 
 import 'add_image_size_test.dart' as add_image_size;
@@ -37,11 +39,17 @@ import 'pan_inertia_test.dart' as pan_inertia;
 import 'placement_transitions_test.dart' as placement_transitions;
 import 'platform_parity_test.dart' as platform_parity;
 import 'polygon_hole_test.dart' as polygon_hole;
+import 'style_image_retention_test.dart' as style_image_retention;
 import 'style_layers_test.dart' as style_layers;
 import 'style_misc_test.dart' as style_misc;
 import 'web_feature_state_test.dart' as web_feature_state;
 
 void main() {
+  // On a device a test has no timeout by default, so one platform call that
+  // never answers would hang the whole run without naming the test.
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized().defaultTestTimeout =
+      const Timeout(Duration(minutes: 5));
+
   // `--dart-define=FFI=true` runs the suite on the experimental FFI engine;
   // the CI runs it both ways. It does nothing on web.
   if (const bool.fromEnvironment('FFI')) MapLibreGlNative.use();
@@ -67,6 +75,7 @@ void main() {
   placement_transitions.main();
   platform_parity.main();
   polygon_hole.main();
+  style_image_retention.main();
   style_layers.main();
   style_misc.main();
   web_feature_state.main();
