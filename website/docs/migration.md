@@ -9,7 +9,7 @@ dependencies:
   maplibre_gl: ^0.28.2
 ```
 
-On Android and iOS, icons generated at runtime and added with `addImage`, such as cluster badges, no longer disappear after a pan or zoom (#1220).
+On Android and iOS, an icon added with `addImage` after the layer that uses it no longer disappears when the map pans or zooms. For example, a cluster badge your app draws when the layer is already on the map (#1220).
 
 ## Upgrading to 0.28.1
 
