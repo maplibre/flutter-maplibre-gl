@@ -13,6 +13,9 @@
 // not included: it imports package:web, which does not compile for Android
 // or iOS, so CI runs it on its own on web. ambient_cache_size_test.dart runs
 // first, so its database reset happens before any other map uses the store.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
 import 'add_image_size_test.dart' as add_image_size;
 import 'ambient_cache_size_test.dart' as ambient_cache_size;
 import 'android_feature_drag_test.dart' as android_feature_drag;
@@ -38,6 +41,11 @@ import 'style_misc_test.dart' as style_misc;
 import 'web_feature_state_test.dart' as web_feature_state;
 
 void main() {
+  // On a device a test has no timeout by default, so one platform call that
+  // never answers would hang the whole run without naming the test.
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized().defaultTestTimeout =
+      const Timeout(Duration(minutes: 5));
+
   ambient_cache_size.main();
   add_image_size.main();
   android_feature_drag.main();
