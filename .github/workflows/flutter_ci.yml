@@ -162,6 +162,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: maplibre_gl_example
@@ -211,6 +212,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -235,8 +237,6 @@ jobs:
         with:
           run-bootstrap: true
       - name: Run integration tests
-        id: tests
-        timeout-minutes: 60
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -249,14 +249,13 @@ jobs:
           # read it: the loop grants it once the app is installed and sets the
           # location each second. On the CI emulator `geo fix` never reaches the
           # GPS, so the location comes from test providers that stand in for
-          # the real ones. The action runs each script line in its own shell, so the
-          # loop and the tests share one line. The GitHub reporter shows little
-          # of a run that fails without a failed test, so a JSON report, the
-          # device log and the location state go up with it.
+          # the real ones. The action runs each script line in its own shell,
+          # so the loop and the tests share one line. A JSON report, the device
+          # log and the location state go up with a failed run.
           script: |
             mkdir -p build && adb shell cmd location set-location-enabled true && adb shell appops set com.android.shell android:mock_location allow
             for p in gps network fused; do adb shell cmd location providers add-test-provider $p && adb shell cmd location providers set-test-provider-enabled $p true; done
-            (while true; do adb shell pm grant org.maplibre.example android.permission.ACCESS_FINE_LOCATION; for p in gps network fused; do adb shell cmd location providers set-test-provider-location $p --location 41.9028,12.4964 --accuracy 5; done; sleep 1; done) > build/location-loop.txt 2>&1 & flutter test integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }} --dart-define=DEVICE_LOCATION=41.9028,12.4964 --file-reporter json:build/test-report.json || { adb logcat -d > build/logcat.txt; adb shell dumpsys location > build/location.txt; exit 1; }
+            (while true; do adb shell pm grant org.maplibre.example android.permission.ACCESS_FINE_LOCATION; for p in gps network fused; do adb shell cmd location providers set-test-provider-location $p --location 41.9028,12.4964 --accuracy 5; done; sleep 1; done) > build/location-loop.txt 2>&1 & flutter test --reporter expanded integration_test/all_tests.dart -d emulator-5554 --dart-define=FFI=${{ matrix.backend == 'ffi' }} --dart-define=DEVICE_LOCATION=41.9028,12.4964 --file-reporter json:build/test-report.json || { adb logcat -d > build/logcat.txt; adb shell dumpsys location > build/location.txt; exit 1; }
       - name: Upload the test report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -362,6 +361,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -372,6 +372,27 @@ jobs:
         with:
           channel: stable
           cache: true
+      # Without it Flutter can launch the app before it reads the simulator log,
+      # miss the VM service URL and wait for it forever. Fixed in Flutter 3.52
+      # (flutter/flutter#193142): drop this step once stable has it.
+      - name: Patch Flutter to wait for the simulator log
+        working-directory: ${{ env.FLUTTER_ROOT }}
+        run: |
+          file=packages/flutter_tools/lib/src/ios/simulators.dart
+          if grep -q 'logReader._ready' "$file"; then
+            # The cache can restore a Flutter this step has already patched:
+            # only an unmodified file means that Flutter ships the fix.
+            if git diff --quiet HEAD -- "$file"; then
+              echo "::notice::This Flutter already waits for the simulator log: remove this step."
+            fi
+            exit 0
+          fi
+          patch="$RUNNER_TEMP/simulator-log.patch"
+          curl -fsSL --retry 3 -o "$patch" \
+            https://github.com/flutter/flutter/commit/c3ed85ef987759ee54a6bce275490cde2a238dc1.patch
+          git apply --include='*/ios/simulators.dart' "$patch"
+          # Makes the flutter command rebuild itself from the patched source.
+          rm -f bin/cache/flutter_tools.stamp
       - uses: bluefireteam/melos-action@v3
         with:
           run-bootstrap: true
@@ -387,8 +408,6 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Run integration tests
-        id: tests
-        timeout-minutes: 60
         working-directory: maplibre_gl_example
         # device_location_test.dart needs a location and the permission to read
         # it. flutter test installs the app again, which clears the permission,
@@ -397,7 +416,7 @@ jobs:
           udid=${{ steps.simulator.outputs.udid }}
           xcrun simctl location "$udid" set 41.9028,12.4964
           (while true; do xcrun simctl privacy "$udid" grant location org.maplibre.example; sleep 0.5; done) > /dev/null 2>&1 &
-          flutter test integration_test/all_tests.dart -d "$udid" --dart-define=FFI=${{ matrix.backend == 'ffi' }} --dart-define=DEVICE_LOCATION=41.9028,12.4964
+          flutter test --reporter expanded integration_test/all_tests.dart -d "$udid" --dart-define=FFI=${{ matrix.backend == 'ffi' }} --dart-define=DEVICE_LOCATION=41.9028,12.4964
 
   # macOS has only the FFI engine. The build and the integration tests must
   # pass.

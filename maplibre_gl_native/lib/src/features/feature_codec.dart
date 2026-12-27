@@ -12,6 +12,7 @@ abstract final class FeatureErrors {
   static const invalidArgument = 'INVALID_ARGUMENT';
   static const invalidExpression = 'INVALID_EXPRESSION';
   static const invalidImage = 'INVALID_IMAGE';
+  static const imageAddFailed = 'IMAGE_ADD_FAILED';
   static const clusterNotFound = 'CLUSTER_NOT_FOUND';
   static const featureStateNotApplied = 'FEATURE_STATE_NOT_APPLIED';
   static const snapshotError = 'SNAPSHOT_ERROR';
@@ -38,6 +39,12 @@ abstract final class FeatureErrors {
   static PlatformException undecodableImage() => PlatformException(
     code: invalidImage,
     message: 'Failed to decode image bytes.',
+  );
+
+  /// An image MapLibre rejected, with its reason.
+  static PlatformException imageRejected(String reason) => PlatformException(
+    code: imageAddFailed,
+    message: reason.isEmpty ? 'Failed to add style image.' : reason,
   );
 
   static PlatformException noCluster(String sourceId, int clusterId) =>

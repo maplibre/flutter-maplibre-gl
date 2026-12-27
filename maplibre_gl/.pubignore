@@ -5,3 +5,6 @@
 # ignores the directory, pub packs it anyway. Without this file the archive ships
 # the .dill compiler caches, which is tens of MB instead of well under one.
 build/
+
+# Swift tests for the plugin sources, run by hand; apps never need them.
+ios/tests/
