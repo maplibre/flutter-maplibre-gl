@@ -190,5 +190,13 @@ void main() {
             'invoked?',
       ),
     );
+    expect(
+      FeatureErrors.imageRejected('too large'),
+      _platformError('IMAGE_ADD_FAILED', 'too large'),
+    );
+    expect(
+      FeatureErrors.imageRejected(''),
+      _platformError('IMAGE_ADD_FAILED', 'Failed to add style image.'),
+    );
   });
 }

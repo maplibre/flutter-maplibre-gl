@@ -570,7 +570,7 @@ mixin FfiFeatureApi on MapLibrePlatform implements FfiMapHost {
       if (error.status == mln.Status.invalidState) {
         throw FeatureErrors.styleNotLoaded();
       }
-      rethrow;
+      throw FeatureErrors.imageRejected(error.diagnostic);
     }
   }
 
