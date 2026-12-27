@@ -3,10 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-## [Unreleased]
+## [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.1...v0.28.2)
 
 ### Fixed
-* **Android, iOS**: Keep images supplied through `addImage` for the lifetime of the current style, so generated symbol icons remain available after panning or zooming.
+* **Android, iOS**: images added with `addImage` stay until the style changes, as on web. Generated icons, such as cluster badges, no longer disappear after a pan or zoom. If MapLibre rejects an image, both platforms throw `IMAGE_ADD_FAILED` (#1220).
+* **Android**: with `symbolPlacementTransitionsEnabled: false`, the map no longer stays black after the app returns from the background (#1254).
+* The published packages match `dart format` again on Flutter 3.50. Each package now carries its own formatter settings instead of reading them from the repository root (#1250).
+
+### Docs
+* `maplibre_gl_platform_interface` and `maplibre_gl_web` show a short usage example on pub.dev (#1250).
 
 ## [0.28.1](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.0...v0.28.1)
 

@@ -1,5 +1,13 @@
 See the [top-level CHANGELOG](https://github.com/maplibre/flutter-maplibre-gl/blob/main/CHANGELOG.md) for full details.
 
+## [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.1...v0.28.2)
+
+### Fixed
+* The published code matches `dart format` again on Flutter 3.50 (#1250).
+
+### Docs
+* A short usage example (#1250).
+
 ## [0.28.1](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.0...v0.28.1)
 
 ### Fixed
