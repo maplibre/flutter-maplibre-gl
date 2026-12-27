@@ -2,12 +2,14 @@
 
 ## Upgrading to 0.28.2
 
-No code changes: update the version.
+Bug fixes only: update the version, no code changes needed.
 
 ```yaml
 dependencies:
   maplibre_gl: ^0.28.2
 ```
+
+On Android and iOS, images added with `addImage` now stay until the style changes. If your app adds them again after a pan or zoom, you can remove that workaround (#1220).
 
 ## Upgrading to 0.28.1
 
