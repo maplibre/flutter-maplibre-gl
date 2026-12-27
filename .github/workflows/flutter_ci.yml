@@ -317,8 +317,13 @@ jobs:
       - name: Patch Flutter to wait for the simulator log
         working-directory: ${{ env.FLUTTER_ROOT }}
         run: |
-          if grep -q 'logReader._ready' packages/flutter_tools/lib/src/ios/simulators.dart; then
-            echo "::notice::This Flutter already waits for the simulator log: remove this step."
+          file=packages/flutter_tools/lib/src/ios/simulators.dart
+          if grep -q 'logReader._ready' "$file"; then
+            # The cache can restore a Flutter this step has already patched:
+            # only an unmodified file means that Flutter ships the fix.
+            if git diff --quiet HEAD -- "$file"; then
+              echo "::notice::This Flutter already waits for the simulator log: remove this step."
+            fi
             exit 0
           fi
           patch="$RUNNER_TEMP/simulator-log.patch"
