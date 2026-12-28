@@ -26,6 +26,7 @@ import 'camera_target_bounds_test.dart' as camera_target_bounds;
 import 'camera_test.dart' as camera;
 import 'feature_id_test.dart' as feature_id;
 import 'feature_hit_tolerance_test.dart' as feature_hit_tolerance;
+import 'geojson_pending_change_test.dart' as geojson_pending_change;
 import 'geojson_query_test.dart' as geojson_query;
 import 'haptic_feedback_test.dart' as haptic_feedback;
 import 'map_lifecycle_test.dart' as map_lifecycle;
@@ -56,6 +57,7 @@ void main() {
   camera.main();
   feature_id.main();
   feature_hit_tolerance.main();
+  geojson_pending_change.main();
   geojson_query.main();
   haptic_feedback.main();
   map_lifecycle.main();

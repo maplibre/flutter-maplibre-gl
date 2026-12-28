@@ -26,6 +26,10 @@ class MapLibreMapController extends MapLibrePlatform
 
   /// The waits for the next idle event, which [dispose] completes.
   final _idleWaits = <Completer<void>>{};
+
+  /// The GeoJSON data changes still loading, which complete when their style
+  /// goes away.
+  final _pendingSourceData = PendingSourceData();
   final _featureDrag = FeatureDragTracker();
   bool _dragEnabled = true;
 
@@ -148,6 +152,7 @@ class MapLibreMapController extends MapLibrePlatform
       _map.clearMissingStyleImageHandler();
       _map.remove();
     }
+    _pendingSourceData.completeAll();
     super.dispose();
   }
 
@@ -226,6 +231,10 @@ class MapLibreMapController extends MapLibrePlatform
     _mapCreated = true;
     _reportRendererDiagnostic(() => mapRendererDiagnostic(_map));
     _mapSubscriptions.add(_map.on('style.load', _onStyleLoaded));
+    // maplibre-gl-js drops the style here and builds it again on restore.
+    _mapSubscriptions.add(
+      _map.on('webglcontextlost', (_) => _pendingSourceData.completeAll()),
+    );
     _mapSubscriptions.add(_map.on('click', _onMapClick));
     // long click not available in web, so it is mapped to double click
     _mapSubscriptions.add(_map.on('dblclick', _onMapLongClick));
@@ -885,7 +894,8 @@ class MapLibreMapController extends MapLibrePlatform
     if (error != null) throw invalidGeoJson(id, error);
     final source = _editableGeoJsonSource(id);
     if (source == null) return false;
-    await source.setData(
+    await _pendingSourceData.set(
+      source,
       _rememberGeoJson(
         id,
         Map<String, dynamic>.from(geojson! as Map),
@@ -904,7 +914,7 @@ class MapLibreMapController extends MapLibrePlatform
     if (source == null) return false;
     final held = _addedFeaturesByLayer[id];
     _releaseFeatureIds(id);
-    await source.setData(encoded.toJS);
+    await _pendingSourceData.set(source, encoded.toJS);
     // setGeoJsonFeature cannot change data it does not hold. Data set while
     // the url was handed over came after it, and stays.
     if (identical(_addedFeaturesByLayer[id], held)) {
@@ -2113,6 +2123,7 @@ class MapLibreMapController extends MapLibrePlatform
 
     final sanitizedStyle = await _sanitizeStyleObject(styleObject);
     _map.setStyle(sanitizedStyle, {'diff': false});
+    _pendingSourceData.completeAll();
   }
 
   /// Sanitizes the style object to ensure it is in the correct format.
@@ -2508,7 +2519,8 @@ class MapLibreMapController extends MapLibrePlatform
     final reason = geoJsonError(geojson);
     if (reason != null) throw invalidGeoJson(sourceId, reason);
     final source = _geoJsonSource(sourceId, 'setGeoJsonSource');
-    await source.setData(
+    await _pendingSourceData.set(
+      source,
       _rememberGeoJson(
         sourceId,
         geojson,
@@ -3512,7 +3524,7 @@ class MapLibreMapController extends MapLibrePlatform
     if (_keepFeatureIds(sourceId)) _copyFeatureIds(replaced);
     updated[index] = (id: id, feature: feature);
     _addedFeaturesByLayer[sourceId] = updated;
-    await source.setData(_featureCollection(updated));
+    await _pendingSourceData.set(source, _featureCollection(updated));
   }
 
   @override
