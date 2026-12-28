@@ -6,14 +6,14 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ## Unreleased
 
 ### Changed
-* **Android, iOS**: MapLibre Android goes from 13.7.1 to 13.8.1 and MapLibre iOS from 7.0.0 to 7.1.0. Maps with many labels load faster, and hillshade moves smoothly with the map. iOS modules that use CocoaPods stay on 7.0.0, the last version published there.
-* **Android, iOS**: background, raster, hillshade and color-relief layers are hidden when the zoom is equal to their `maxzoom`, as on web. See the [migration guide](https://maplibre.org/flutter-maplibre-gl/migration/#layers-at-their-maxzoom).
-* **Android, iOS**: a `raster-dem` source in the style JSON with an invalid `encoding`, `minzoom` or `maxzoom` is skipped, instead of drawing wrong heights. See the [migration guide](https://maplibre.org/flutter-maplibre-gl/migration/#invalid-raster-dem-sources).
+* **Android, iOS**: MapLibre Android goes from 13.7.1 to 13.8.1 and MapLibre iOS from 7.0.0 to 7.1.0. Maps with many labels load faster, and hillshade moves smoothly with the map. iOS modules that use CocoaPods stay on 7.0.0, the last version published there (#1256).
+* **Android, iOS**: background, raster, hillshade and color-relief layers are hidden when the zoom is equal to their `maxzoom`, as on web. See the [migration guide](https://maplibre.org/flutter-maplibre-gl/migration/#layers-at-their-maxzoom) (#1256).
+* **Android, iOS**: a `raster-dem` source in the style JSON with an invalid `encoding`, `minzoom` or `maxzoom` is skipped, instead of drawing wrong heights. See the [migration guide](https://maplibre.org/flutter-maplibre-gl/migration/#invalid-raster-dem-sources) (#1256).
 
 ### Fixed
-* **Android, iOS**: a style image replaced with another one of the same name shows the new image.
-* **Android**: with `AndroidMapSurface.textureView`, a map in a dialog no longer stays blank when the app returns from the background.
-* **Android**: `lineGradient` works together with `lineDasharray`, as on iOS.
+* **Android, iOS**: a style image replaced with another one of the same name shows the new image (#1256).
+* **Android**: with `AndroidMapSurface.textureView`, a map in a dialog no longer stays blank when the app returns from the background (#1256).
+* **Android**: `lineGradient` works together with `lineDasharray`, as on iOS (#1256).
 
 ## [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.1...v0.28.2)
 
