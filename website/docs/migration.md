@@ -1,5 +1,26 @@
 # Migration Guide
 
+## Upgrading to 0.29.0
+
+The new MapLibre versions on Android and iOS change two things you may see on the map.
+
+### Layers at their maxzoom
+
+On Android and iOS, background, raster, hillshade and color-relief layers are now hidden when the zoom is equal to their `maxzoom`, as on web. Before, they disappeared only just above it.
+
+If a layer must still show at that zoom, raise its `maxzoom` a little. For example, with a map that stops at zoom 16, use 17 instead of 16.
+
+### Invalid raster-dem sources
+
+On Android and iOS, a `raster-dem` source in your style JSON is now skipped when its `encoding`, `minzoom` or `maxzoom` is not valid. Its hillshade and color-relief layers don't show, and the reason is only in the native log. Before, the map drew wrong heights.
+
+If your terrain disappears, check that:
+
+* `encoding` is `mapbox` or `terrarium`. `custom` works only on web.
+* `minzoom` and `maxzoom` are numbers, not text: `16`, not `"16"`.
+
+iOS modules that use CocoaPods stay on MapLibre iOS 7.0.0, so neither change applies to them.
+
 ## Upgrading to 0.28.2
 
 Bug fixes only: update the version, no code changes needed.

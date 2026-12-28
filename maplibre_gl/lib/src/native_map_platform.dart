@@ -1633,9 +1633,8 @@ class _MapLibreNativePlatform extends MapLibrePlatform
       'because MapLibre Native decodes only the mapbox and terrarium '
       'encodings. Use encoding: "mapbox" or "terrarium", or serve the '
       'terrain tiles in one of those encodings. Custom encoding is '
-      'supported on web. This check covers addSource() only: a raster-dem '
-      'source declared inside MapLibreMap.styleString never reaches it and '
-      'is decoded as mapbox without any error.',
+      'supported on web. This check covers addSource() only: MapLibre skips '
+      'such a source inside MapLibreMap.styleString and only logs a warning.',
     );
   }
 

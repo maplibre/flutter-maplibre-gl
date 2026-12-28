@@ -15,8 +15,8 @@ MapLibre GL Flutter plugin.
   s.source_files = 'maplibre_gl/Sources/maplibre_gl/**/*', 'maplibre_gl/Sources/maplibre_gl_objc/**/*'
   s.public_header_files = 'maplibre_gl/Sources/maplibre_gl_objc/include/*.h'
   s.dependency 'Flutter'
-  # When updating the dependency version,
-  # make sure to also update the version in Package.swift.
+  # 7.0.0 is the last version on CocoaPods. Package.swift has the current one, so the Swift
+  # code must build with both. scripts/lib/generate.dart reads this older version.
   s.dependency 'MapLibre', '7.0.0'
   s.swift_version = '5.0'
   s.ios.deployment_target = '15.5'
