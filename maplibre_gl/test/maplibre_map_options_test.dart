@@ -198,6 +198,16 @@ void main() {
       expect(unshifted.updatesMap(shifted), {'tileZoomShift': 2});
       expect(shifted.updatesMap(shifted), isEmpty);
     });
+
+    test('must be a finite number', () {
+      for (final shift in [
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
+        expect(() => MapLibreMap(tileZoomShift: shift), throwsAssertionError);
+      }
+    });
   });
 
   group('attributionEnabled', () {
