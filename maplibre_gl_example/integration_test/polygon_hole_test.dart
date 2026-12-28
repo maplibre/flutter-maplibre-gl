@@ -10,8 +10,8 @@
 // Run on an Android device or emulator:
 //   flutter test integration_test/polygon_hole_test.dart -d <device>
 //
-// The tap assertions only run on Android. On iOS the map's gesture recognizers
-// do not see the pointers Flutter synthesizes (see
+// The taps run on Android and with the FFI engine. With the iOS SDK the map's
+// gesture recognizers do not see the pointers Flutter synthesizes (see
 // feature_hit_tolerance_test.dart), so iOS relies on PolygonHitTest.swift
 // doing the same math as PolygonHitTest.java. The query in the hole is only
 // checked on web, the one platform where it is defined to find nothing.
@@ -50,8 +50,6 @@ const _holeSameWinding = [
   [2.02, 48.02],
 ];
 
-bool get _onAndroid => testPlatform == TestPlatform.android;
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -61,34 +59,33 @@ void main() {
   }.entries) {
     group(variant.key, () {
       testWidgets('a tap in the hole taps the map', (tester) async {
-        if (!_onAndroid) return;
         final map = await _pumpHoledMap(tester, variant.value);
 
         await map.tap(_center);
 
         expect(map.featureTaps, isEmpty);
         expect(map.clicks, hasLength(1));
-      });
+      }, skip: !touchesReachMap);
 
       testWidgets('a tap on the filled ring taps the polygon', (tester) async {
-        if (!_onAndroid) return;
         final map = await _pumpHoledMap(tester, variant.value);
 
         await map.tap(_onRing);
 
         expect(map.featureTaps, [_layerId]);
-      });
+        expect(map.clicks, isEmpty);
+      }, skip: !touchesReachMap);
 
       testWidgets('a tap in the hole 5 dp from its border taps the polygon', (
         tester,
       ) async {
-        if (!_onAndroid) return;
         final map = await _pumpHoledMap(tester, variant.value);
 
         await map.tap(_holeWestBorder, nudge: const Offset(5, 0));
 
         expect(map.featureTaps, [_layerId]);
-      });
+        expect(map.clicks, isEmpty);
+      }, skip: !touchesReachMap);
 
       testWidgets('a query in the hole finds no polygon on web', (
         tester,
@@ -107,10 +104,6 @@ void main() {
     });
   }
 }
-
-/// Lets the platform view answer.
-Future<void> _settle(WidgetTester tester) =>
-    pumpFor(tester, const Duration(milliseconds: 500));
 
 /// One finger whose events carry real timestamps, as in
 /// feature_hit_tolerance_test.dart: Android times long presses from the
@@ -172,7 +165,11 @@ class _MapProbe {
     final finger = _Finger(tester);
     await finger.down(topLeft + local + nudge);
     await finger.up();
-    await _settle(tester);
+    await pumpUntilTrue(
+      tester,
+      () => featureTaps.isNotEmpty || clicks.isNotEmpty,
+      'tap',
+    );
   }
 }
 

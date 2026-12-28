@@ -110,6 +110,40 @@ void main() {
     expect(runtime!['type'], 'geojson');
   });
 
+  testWidgets('getSourceProperties reads the inline data of a style source '
+      'and the url of a geojson source', (tester) async {
+    final controller = await pumpMap(tester, styleString: _styleWithSource());
+
+    // The style wrote the data inline, so it reads back as written.
+    final styled = await pumpUntil(
+      tester,
+      controller.getSourceProperties('styled'),
+      'getSourceProperties styled',
+    );
+    final data = styled?['data'];
+    expect(data, isA<Map<dynamic, dynamic>>(), reason: '$styled');
+    final features = (data as Map)['features'] as List;
+    expect(
+      [for (final feature in features) feature['properties']['n']],
+      [1, 2, 3],
+    );
+
+    // A source added since reads its url back.
+    const url = 'http://127.0.0.1:9/points.geojson';
+    await pumpUntil(
+      tester,
+      controller.addSource('remote', const GeojsonSourceProperties(data: url)),
+      'addSource remote',
+    );
+    final remote = await pumpUntil(
+      tester,
+      controller.getSourceProperties('remote'),
+      'getSourceProperties remote',
+    );
+    expect(remote?['type'], 'geojson');
+    expect(remote?['data'], url);
+  });
+
   testWidgets('each offline layer type can be added and removed', (
     tester,
   ) async {

@@ -15,6 +15,7 @@
 // first, so its database reset happens before any other map uses the store.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:maplibre_gl_native/maplibre_gl_native.dart';
 
 import 'add_image_size_test.dart' as add_image_size;
 import 'ambient_cache_size_test.dart' as ambient_cache_size;
@@ -24,10 +25,13 @@ import 'annotations_test.dart' as annotations;
 import 'attribution_test.dart' as attribution;
 import 'camera_target_bounds_test.dart' as camera_target_bounds;
 import 'camera_test.dart' as camera;
+import 'device_location_test.dart' as device_location;
 import 'feature_id_test.dart' as feature_id;
 import 'feature_hit_tolerance_test.dart' as feature_hit_tolerance;
 import 'geojson_query_test.dart' as geojson_query;
 import 'haptic_feedback_test.dart' as haptic_feedback;
+import 'http_requests_test.dart' as http_requests;
+import 'map_gestures_test.dart' as map_gestures;
 import 'map_lifecycle_test.dart' as map_lifecycle;
 import 'my_location_style_test.dart' as my_location_style;
 import 'offline_region_metadata_test.dart' as offline_region_metadata;
@@ -46,6 +50,9 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized().defaultTestTimeout =
       const Timeout(Duration(minutes: 5));
 
+  // `--dart-define=FFI=true` runs the suite on the experimental FFI engine;
+  // the CI runs it both ways. It does nothing on web.
+  if (const bool.fromEnvironment('FFI')) MapLibreGlNative.use();
   ambient_cache_size.main();
   add_image_size.main();
   android_feature_drag.main();
@@ -54,10 +61,13 @@ void main() {
   attribution.main();
   camera_target_bounds.main();
   camera.main();
+  device_location.main();
   feature_id.main();
   feature_hit_tolerance.main();
   geojson_query.main();
   haptic_feedback.main();
+  http_requests.main();
+  map_gestures.main();
   map_lifecycle.main();
   my_location_style.main();
   offline_region_metadata.main();

@@ -4,7 +4,7 @@ The map can show where the user is with a location puck: a dot, an accuracy ring
 
 ## Show the puck
 
-Set `myLocationEnabled: true` and make sure the platform permissions from [Getting Started](../getting-started.md) are in place. The plugin does not request permissions itself, so ask for them before enabling the puck, with a package such as [`permission_handler`](https://pub.dev/packages/permission_handler).
+Set `myLocationEnabled: true` and make sure the platform permissions from [Getting Started](../getting-started.md) are in place. On Android the plugin does not request the permission, so ask for it before enabling the puck, with a package such as [`permission_handler`](https://pub.dev/packages/permission_handler). On iOS the map asks for "while using the app" access the first time it needs the location, with the text of `NSLocationWhenInUseUsageDescription`; ask earlier yourself if you want to choose the moment.
 
 ```dart
 MapLibreMap(

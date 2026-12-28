@@ -8,8 +8,8 @@
 // Run on an Android device or emulator:
 //   flutter test integration_test/android_feature_drag_test.dart -d <device>
 //
-// The assertions only run on Android; elsewhere the tests are no-ops so the
-// suite stays green everywhere.
+// The tests run on Android and with the FFI engine, where synthesized
+// pointers reach the map; elsewhere they are skipped.
 import 'dart:math' show Point;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,31 +21,27 @@ import 'support/map_harness.dart';
 
 const _center = LatLng(0, 0);
 
-bool get _onAndroid => testPlatform == TestPlatform.android;
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('a tap that trembles by a pixel taps the feature, no drag', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMapWithDraggableCircle(tester);
 
     final finger = Finger(tester);
     await finger.down(map.circleOnScreen);
     await finger.moveBy(const Offset(1, 0));
     await finger.up();
-    await _settle(tester);
+    await pumpUntilTrue(tester, () => map.featureTaps.isNotEmpty, 'tap');
 
     expect(map.drags, isEmpty);
     expect(map.featureTaps, hasLength(1));
-  });
+  }, skip: !touchesReachMap);
 
   testWidgets('a drag past the touch slop drags the feature, not the map', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMapWithDraggableCircle(tester);
     final before = await pumpUntil(
       tester,
@@ -59,7 +55,7 @@ void main() {
       await finger.moveBy(const Offset(2, 0));
     }
     await finger.up();
-    await _settle(tester);
+    await _dragEnded(tester, map);
 
     expect(
       await pumpUntil(
@@ -108,12 +104,11 @@ void main() {
           }),
       'dragged circle moved in the source to $dragged',
     );
-  });
+  }, skip: !touchesReachMap);
 
   testWidgets('two fingers down on a feature pinch the map, no drag', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMapWithDraggableCircle(tester);
 
     final first = Finger(tester);
@@ -129,12 +124,11 @@ void main() {
     await _expectFingerPansTheMap(tester, map, first);
 
     expect(map.drags, isEmpty);
-  });
+  }, skip: !touchesReachMap);
 
   testWidgets('a second finger ends the drag and the map pinches', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMapWithDraggableCircle(tester);
 
     final first = Finger(tester);
@@ -162,12 +156,11 @@ void main() {
     final end = map.drags.last;
     expect(end.delta, const LatLng(0, 0));
     expect(end.current, map.drags[map.drags.length - 2].current);
-  });
+  }, skip: !touchesReachMap);
 
   testWidgets('a drag longer than a long press does not long-press the map', (
     tester,
   ) async {
-    if (!_onAndroid) return;
     final map = await _pumpMapWithDraggableCircle(tester);
 
     final finger = Finger(tester);
@@ -177,17 +170,24 @@ void main() {
       await finger.moveBy(const Offset(4, 0), after: 50);
     }
     await finger.up();
-    await _settle(tester);
+    await _dragEnded(tester, map);
 
     expect(map.drags.last.type, DragEventType.end);
     expect(map.longClicks, isEmpty);
     expect(map.clicks, isEmpty);
-  });
+  }, skip: !touchesReachMap);
 }
 
 /// Lets the platform view answer.
 Future<void> _settle(WidgetTester tester) =>
     pumpFor(tester, const Duration(milliseconds: 500));
+
+/// Waits for the end of the drag the test just made.
+Future<void> _dragEnded(WidgetTester tester, _MapProbe map) => pumpUntilTrue(
+  tester,
+  () => map.drags.isNotEmpty && map.drags.last.type == DragEventType.end,
+  'drag end',
+);
 
 /// Checks that the gesture [finger] is part of belongs to the map: once the
 /// other finger has lifted, moving [finger] to the left pans the map east.

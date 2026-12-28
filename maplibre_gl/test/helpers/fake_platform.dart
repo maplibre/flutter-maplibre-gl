@@ -481,7 +481,12 @@ class FakeMapLibrePlatform extends MapLibrePlatform {
     calls.add(
       PlatformCall('setFeatureForGeoJsonSource', [sourceId, geojsonFeature]),
     );
+    await onSetFeatureForGeoJsonSource?.call(sourceId);
   }
+
+  /// Runs at the end of [setFeatureForGeoJsonSource], so a test can make it
+  /// fail.
+  Future<void> Function(String sourceId)? onSetFeatureForGeoJsonSource;
 
   @override
   Future<void> setFeatureState(

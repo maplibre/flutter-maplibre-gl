@@ -3,8 +3,10 @@
 // Covered: moveCamera with every CameraUpdate kind, the values moveCamera,
 // animateCamera and easeCamera complete with, including false when another
 // camera call, new padding or disposing the map cuts an animation short,
-// animated moves landing on their target, the curves they ease along,
-// getVisibleRegion, toScreenLocation /
+// animated moves landing on their target and taking the short way across
+// the antimeridian, the curves they ease along, the tilt and bearing limits
+// at a low zoom, getVisibleRegion, also across the antimeridian,
+// updateContentInsets, toScreenLocation /
 // toScreenLocationBatch / toLatLng, getMetersPerPixelAtLatitude,
 // setCameraBounds, the
 // minMaxZoomPreference and cameraTargetBounds widget options, the
@@ -22,6 +24,7 @@
 // Run on web (chromedriver on :4444):
 //   flutter drive --driver=test_driver/integration_test.dart \
 //     --target=integration_test/camera_test.dart -d chrome
+import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 import 'dart:typed_data' show Uint8List;
@@ -287,6 +290,47 @@ void main() {
           0.01,
           'after tilt $tilt',
         );
+      }
+    });
+
+    testWidgets('tilt and bearing work at a low zoom, and the tilt stops at '
+        '60', (tester) async {
+      // The SDKs and maplibre-gl-js allow 60 degrees of tilt and any bearing
+      // at every zoom. MapLibre Native's C API, left to its defaults, tilts
+      // less at a low zoom and keeps north up there.
+      final controller = await pumpMap(tester);
+
+      for (final zoom in [2.0, 10.0]) {
+        await pumpUntil(
+          tester,
+          controller.moveCamera(
+            CameraUpdate.newCameraPosition(
+              CameraPosition(
+                target: const LatLng(0, 0),
+                zoom: zoom,
+                bearing: 120,
+                tilt: 60,
+              ),
+            ),
+          ),
+          'moveCamera at zoom $zoom',
+        );
+        var camera = await _queryCamera(tester, controller);
+        expect(camera.tilt, closeTo(60, 0.5), reason: 'tilt at zoom $zoom');
+        expect(
+          camera.bearing,
+          closeTo(120, 0.5),
+          reason: 'bearing at zoom $zoom',
+        );
+        expect(camera.zoom, closeTo(zoom, 0.05), reason: 'zoom $zoom');
+
+        await pumpUntil(
+          tester,
+          controller.moveCamera(CameraUpdate.tiltTo(75)),
+          'moveCamera tiltTo 75 at zoom $zoom',
+        );
+        camera = await _queryCamera(tester, controller);
+        expect(camera.tilt, closeTo(60, 0.5), reason: 'max tilt at $zoom');
       }
     });
 
@@ -834,6 +878,70 @@ void main() {
         (camera) => (camera.zoom - 7).abs() < 0.05,
         'zoom 7 after easeCamera',
       );
+    });
+
+    testWidgets('animateCamera and easeCamera take the short way across the '
+        'antimeridian', (tester) async {
+      final longitudes = <double>[];
+      final controller = await pumpMap(
+        tester,
+        builder: (onMapCreated, onStyleLoaded) => MapLibreMap(
+          styleString: offlineStyle,
+          initialCameraPosition: const CameraPosition(
+            target: LatLng(0, 170),
+            zoom: 3,
+          ),
+          trackCameraPosition: true,
+          onCameraMove: (position) => longitudes.add(position.target.longitude),
+          onMapCreated: onMapCreated,
+          onStyleLoadedCallback: onStyleLoaded,
+        ),
+      );
+      await pumpFor(tester, const Duration(milliseconds: 500));
+
+      // Back and forth across the antimeridian, then 10 degrees further from
+      // its east side. The way round the world would be over 300 degrees.
+      const duration = Duration(milliseconds: 600);
+      final moves = <(LatLng, Future<bool?> Function(CameraUpdate))>[
+        (
+          const LatLng(0, -170),
+          (update) => controller.animateCamera(update, duration: duration),
+        ),
+        (
+          const LatLng(0, 170),
+          (update) => controller.easeCamera(update, duration: duration),
+        ),
+        (
+          const LatLng(0, -170),
+          (update) => controller.easeCamera(update, duration: duration),
+        ),
+        (
+          const LatLng(0, -160),
+          (update) => controller.animateCamera(update, duration: duration),
+        ),
+      ];
+      for (final (target, move) in moves) {
+        longitudes.clear();
+        await pumpUntil(
+          tester,
+          move(CameraUpdate.newLatLng(target)),
+          'camera move to $target',
+        );
+        await pumpUntilValue(
+          tester,
+          () => _queryCamera(tester, controller),
+          (camera) => (camera.target.longitude - target.longitude).abs() < 0.05,
+          'camera at $target',
+        );
+        expect(longitudes, isNotEmpty, reason: 'onCameraMove to $target');
+        for (final longitude in longitudes) {
+          expect(
+            longitude.abs(),
+            greaterThan(155),
+            reason: 'on the way to $target',
+          );
+        }
+      }
     });
   });
 
@@ -1508,6 +1616,105 @@ void main() {
       expect(zoomed, lessThan(equator));
       expect(zoomed, closeTo(equator / 4, equator * 0.01));
     });
+
+    testWidgets('getMetersPerPixelAtLatitude ignores the tilt', (tester) async {
+      final controller = await pumpMap(tester);
+
+      Future<double> metersPerPixel(double latitude) => pumpUntil(
+        tester,
+        controller.getMetersPerPixelAtLatitude(latitude),
+        'getMetersPerPixelAtLatitude $latitude',
+      );
+
+      final equator = await metersPerPixel(0);
+      final north = await metersPerPixel(70);
+      expect(north, closeTo(equator * cos(70 * pi / 180), equator * 0.01));
+
+      // Tilted, 70 degrees north is far off the view, past its top edge.
+      await pumpUntil(
+        tester,
+        controller.moveCamera(CameraUpdate.tiltTo(60)),
+        'moveCamera tiltTo 60',
+      );
+      expect(await metersPerPixel(0), closeTo(equator, equator * 0.001));
+      expect(await metersPerPixel(70), closeTo(north, north * 0.001));
+    });
+
+    testWidgets('getVisibleRegion crosses the antimeridian with the view', (
+      tester,
+    ) async {
+      final controller = await pumpMap(
+        tester,
+        initialCameraPosition: const CameraPosition(
+          target: LatLng(0, 179),
+          zoom: 3,
+        ),
+      );
+
+      final region = await pumpUntil(
+        tester,
+        controller.getVisibleRegion(),
+        'getVisibleRegion',
+      );
+      // The view spans 179 plus or minus this, so its east edge is past 180
+      // and reads within -180 and 180: east of the west edge on the map, but
+      // a smaller number.
+      final halfSpan = _mapSize / 2 / _worldSize(3) * 360;
+      expect(
+        region.southwest.longitude,
+        closeTo(179 - halfSpan, 0.5),
+        reason: '$region',
+      );
+      expect(
+        region.northeast.longitude,
+        closeTo(179 + halfSpan - 360, 0.5),
+        reason: '$region',
+      );
+    });
+  });
+
+  group('content insets', () {
+    for (final animated in [false, true]) {
+      testWidgets('updateContentInsets with animated $animated keeps the '
+          'target and draws it in the middle of the insets', (tester) async {
+        final controller = await pumpMap(
+          tester,
+          initialCameraPosition: const CameraPosition(
+            target: LatLng(10, 20),
+            zoom: 4,
+          ),
+        );
+
+        await pumpUntil(
+          tester,
+          controller.updateContentInsets(
+            const EdgeInsets.only(top: 100, left: 60),
+            animated,
+          ),
+          'updateContentInsets',
+        );
+
+        // The insets leave a 240 x 200 area from (60, 100) to (300, 300),
+        // centered at (180, 200).
+        await pumpUntilValue(
+          tester,
+          () => controller.toScreenLocation(const LatLng(10, 20)),
+          (point) => (point.x - 180).abs() < 2 && (point.y - 200).abs() < 2,
+          'target in the middle of the insets',
+        );
+        final camera = await _queryCamera(tester, controller);
+        _expectLatLng(camera.target, const LatLng(10, 20), 0.01, 'target');
+        expect(camera.zoom, closeTo(4, 0.01));
+
+        // The camera target stays the coordinate there.
+        final center = await pumpUntil(
+          tester,
+          controller.toLatLng(const Point(180, 200)),
+          'toLatLng middle of the insets',
+        );
+        _expectLatLng(center, const LatLng(10, 20), 0.05, 'inset center');
+      });
+    }
   });
 
   group('camera limits', () {
@@ -1698,10 +1905,12 @@ void main() {
 
   // A camera call on a map without a size aborted the app on iOS: the
   // projection of a 0x0 view yields NaN (#819). There the calls that move the
-  // camera wait for the view to have a size. Android and web lay a map out
-  // differently, so these run on iOS only.
+  // camera wait for the view to have a size. The Android SDK and web lay a
+  // map out differently, so these run on iOS, and with the FFI engine, which
+  // waits as iOS does on every platform.
   group('a map without a size', () {
-    final skip = testPlatform != TestPlatform.ios;
+    final skip =
+        testPlatform != TestPlatform.ios && !const bool.fromEnvironment('FFI');
 
     testWidgets('runs the calls that move the camera once it has one', (
       tester,
@@ -1726,7 +1935,12 @@ void main() {
         east: 10,
         padding: 20,
       );
+      var done = 0;
+      // The calls are awaited below, which reports an error.
+      insets.whenComplete(() => done++).ignore();
+      bounds.whenComplete(() => done++).ignore();
       await pumpFor(tester, const Duration(milliseconds: 300));
+      expect(done, 0, reason: 'the calls wait for a size');
       size.value = const Size(_mapSize, _mapSize);
 
       await pumpUntil(tester, insets, 'updateContentInsets');
@@ -1806,6 +2020,10 @@ void main() {
       final controller = await pumpMap(tester, resizableSize: size);
 
       final move = controller.moveCamera(CameraUpdate.zoomTo(5));
+      // The FFI engine fails the call while the map is torn down, before the
+      // check below listens: keep that from counting as an uncaught error.
+      // The check still gets the error.
+      move.ignore();
       await pumpFor(tester, const Duration(milliseconds: 300));
       await tester.pumpWidget(const SizedBox());
 
@@ -1959,7 +2177,17 @@ Future<List<(double, double)>> _recordWay(
       _ => (0, 0, 0.25, 1),
     };
   }
+  // The desktop has no SDK to match: it eases along each curve exactly, and
+  // along MapLibre Native's own curve when given none.
+  final desktop =
+      !kIsWeb &&
+      const [
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ].contains(defaultTargetPlatform);
   return switch (interpolation) {
+    null when desktop => (0, 0, 0.25, 1),
     // maplibre-gl-js eases with its own default curve when given none.
     null => (0.25, 0.1, 0.25, 1),
     CameraAnimationInterpolation.easeInOut => (0.42, 0, 0.58, 1),

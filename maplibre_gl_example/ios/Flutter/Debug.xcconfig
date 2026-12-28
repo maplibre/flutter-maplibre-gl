@@ -1,2 +1,6 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+
+// The MapLibre Native C library of maplibre_gl_native ships for arm64
+// simulators only.
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = i386 x86_64

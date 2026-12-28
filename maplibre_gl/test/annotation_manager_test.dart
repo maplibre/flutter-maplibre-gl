@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
@@ -457,6 +458,32 @@ void main() {
       expect(controller.onFeatureDrag.length, callbacks);
       expect(manager.isInitialized, isFalse);
     });
+
+    // A drag event can still be on its way when the map goes.
+    for (final (code, escapes) in [('MAP_DISPOSED', false), ('ERROR', true)]) {
+      test('a drag whose update fails with $code '
+          '${escapes ? 'reports it' : 'ends quietly'}', () async {
+        final symbol = await controller.addSymbol(
+          const SymbolOptions(geometry: LatLng(0, 0), draggable: true),
+        );
+        platform.onSetFeatureForGeoJsonSource = (_) =>
+            Future.error(PlatformException(code: code));
+        final errors = <Object>[];
+        await runZonedGuarded(() async {
+          platform.onFeatureDraggedPlatform.call({
+            'id': symbol.id,
+            'eventType': DragEventType.drag.name,
+            'point': const Point(0.0, 0.0),
+            'origin': const LatLng(0, 0),
+            'current': const LatLng(0.001, 0.001),
+            'delta': const LatLng(0.001, 0.001),
+          });
+          await pumpEventQueue();
+        }, (error, _) => errors.add(error));
+        expect(platform.wasCalled('setFeatureForGeoJsonSource'), isTrue);
+        expect(errors, escapes ? hasLength(1) : isEmpty);
+      });
+    }
 
     test(
       'drag event after style reload does not target a disposed manager',

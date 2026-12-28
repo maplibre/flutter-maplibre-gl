@@ -5,8 +5,8 @@
 // a unit test with a mocked channel never reaches. The glide itself cannot be
 // measured reliably from a test, so these tests check what can be: every
 // level is accepted at creation and as an update, on every platform, and the
-// map keeps working afterwards. On Android, where synthesized touches reach
-// the map, a drag still pans it at every level.
+// map keeps working afterwards. On Android and with the FFI engine, where
+// synthesized touches reach the map, a drag still pans it at every level.
 import 'dart:developer' show Timeline;
 
 import 'package:material_ui/material_ui.dart';
@@ -90,8 +90,6 @@ void main() {
 
     for (final inertia in PanInertia.values) {
       testWidgets('a drag still pans the map with $inertia', (tester) async {
-        // Synthesized touches only reach the map view on Android.
-        if (testPlatform != TestPlatform.android) return;
         final controller = await pumpMap(
           tester,
           builder: (onMapCreated, onStyleLoaded) =>
@@ -124,7 +122,7 @@ void main() {
           after.northeast.longitude,
           greaterThan(before.northeast.longitude),
         );
-      });
+      }, skip: !touchesReachMap);
     }
   });
 }

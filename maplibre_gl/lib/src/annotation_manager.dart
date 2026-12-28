@@ -249,7 +249,13 @@ abstract class AnnotationManager<T extends Annotation> {
   ) async {
     if (annotation is T) {
       annotation.translate(delta);
-      await set(annotation);
+      try {
+        await set(annotation);
+      } on PlatformException catch (e) {
+        // The map went away during the drag: nothing is left to update, and
+        // nobody awaits this callback to hear about it.
+        if (e.code != 'MAP_DISPOSED') rethrow;
+      }
     }
   }
 

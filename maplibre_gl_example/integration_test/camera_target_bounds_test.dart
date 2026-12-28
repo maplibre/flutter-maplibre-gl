@@ -9,7 +9,8 @@
 // animateCamera to a target outside the bounds, zoom, bearing and tilt left
 // alone by the clamp, an initial camera outside the bounds, and changing the
 // bounds from the widget, including removing them with
-// CameraTargetBounds.unbounded.
+// CameraTargetBounds.unbounded, and a drag that would take the target past
+// the bounds.
 //
 // Run on Android or iOS:
 //   flutter test integration_test/camera_target_bounds_test.dart -d <device id>
@@ -21,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
+import 'support/finger.dart';
 import 'support/map_harness.dart';
 
 /// Size of the map box the harness pumps, in logical pixels.
@@ -272,6 +274,42 @@ void main() {
         tolerance: 0.1,
       );
     });
+
+    testWidgets('a drag past the bounds stops at their edge', (tester) async {
+      // A drag holds the target inside the bounds while the finger is down,
+      // as the SDKs and maplibre-gl-js do: no rubber band past them.
+      final controller = await _pumpBoundedMap(
+        tester,
+        bounds: _europe,
+        camera: const CameraPosition(target: LatLng(48, 25), zoom: 3),
+      );
+      final map = tester.getRect(find.byType(MapLibreMap));
+      final finger = Finger(tester);
+
+      // 280 logical pixels to the left at zoom 3 are about 25 degrees east,
+      // far past the east edge at 30.
+      await finger.down(map.centerRight - const Offset(10, 0));
+      for (var i = 0; i < 28; i++) {
+        await finger.moveBy(const Offset(-10, 0));
+      }
+      await pumpFor(tester, const Duration(milliseconds: 300));
+      final held = await _queryCamera(tester, controller);
+      await finger.up();
+      expect(
+        _within(held.target, _europe, _tolerance),
+        isTrue,
+        reason: 'target while the finger is down: ${held.target}',
+      );
+      expect(held.target.longitude, greaterThan(29), reason: '${held.target}');
+
+      await pumpFor(tester, const Duration(seconds: 1));
+      final camera = await _queryCamera(tester, controller);
+      expect(
+        _within(camera.target, _europe, _tolerance),
+        isTrue,
+        reason: 'target after the drag: ${camera.target}',
+      );
+    }, skip: !touchesReachMap);
 
     testWidgets('CameraTargetBounds.unbounded removes the constraint', (
       tester,
