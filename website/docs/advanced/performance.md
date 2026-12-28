@@ -178,7 +178,12 @@ The shift applies to every tile source of the map, raster sources too. Two limit
 - The shifted zoom stays inside the `minMaxZoomPreference` of the map.
 - A source loads no tiles above its `maxzoom`. So a positive shift brings no more detail at the zooms where the map already shows the most detailed tiles of the source.
 
-The style still decides what is drawn. The `minzoom` and `maxzoom` of a layer follow the camera, so a shifted map draws the same layers. A filter is evaluated when a tile loads, so a filter that uses `["zoom"]` sees the shifted zoom, also above the `maxzoom` of the source. A positive shift also brings in the labels and symbols of the higher zoom: check your style with it, and give a layer that gets too dense a `minzoom`.
+The shift also changes how the style is drawn, so check your style with it:
+
+- A layer with vector or GeoJSON data shows only while both the camera zoom and the shifted zoom are inside its `minzoom` and `maxzoom`. With a shift of 2, a layer with a `maxzoom` of 14 disappears at zoom 12. With a shift of -2, a layer with a `minzoom` of 12 shows only from zoom 14.
+- `["zoom"]` in a filter is the shifted zoom, also above the `maxzoom` of the source. The same goes for most layout properties, and for paint properties that use both the zoom and feature data.
+- [Clusters](../layers/cluster.md) are those of the shifted zoom: with a shift of 2, they split two zoom levels earlier. On Android and iOS, subtract the shift from the result of `getClusterExpansionZoom` before you move the camera to it.
+- A positive shift brings in the labels and symbols of the higher zoom. Give a layer that gets too dense a `minzoom`.
 
 The option can change while the map is on screen. The map then loads the tiles of the new zoom.
 

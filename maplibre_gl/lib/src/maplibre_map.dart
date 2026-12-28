@@ -281,10 +281,12 @@ class MapLibreMap extends StatefulWidget {
   /// costs network, memory and rendering time. A negative shift loads fewer
   /// and coarser tiles.
   ///
-  /// The style still decides what is drawn. The `minzoom` and `maxzoom` of a
-  /// layer follow the camera. A filter is evaluated when a tile loads, so a
-  /// filter that uses `["zoom"]` sees the shifted zoom, also above the
-  /// `maxzoom` of the source.
+  /// The shift also changes how the style is drawn. A layer with vector or
+  /// GeoJSON data shows only while both the camera zoom and the shifted zoom
+  /// are inside its `minzoom` and `maxzoom`: with a shift of 2, a layer with a
+  /// `maxzoom` of 14 disappears at zoom 12. `["zoom"]` in a filter is the
+  /// shifted zoom, also above the `maxzoom` of the source. The clusters of a
+  /// GeoJSON source are those of the shifted zoom too.
   ///
   /// [MapLibreMapController.takeSnapshot] draws its image with a renderer of
   /// its own, which has no shift.
