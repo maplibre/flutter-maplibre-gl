@@ -1,7 +1,7 @@
 ## Unreleased
 
 ### Fixed
-* **Web**: `setGeoJsonSource`, `setGeoJsonFeature`, `editGeoJsonSource` and `editGeoJsonUrl` complete when `setStyle` replaces the style, or the map is disposed, while the data is still loading, as on Android and iOS.
+* **Web**: `setGeoJsonSource`, `setGeoJsonFeature`, `editGeoJsonSource` and `editGeoJsonUrl` complete when `setStyle` replaces the style, or the map is disposed, while the data is still loading, as on Android and iOS (#1257).
 
 ## [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.1...v0.28.2)
 
