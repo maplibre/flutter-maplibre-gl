@@ -51,6 +51,7 @@ Some codes come only from some platforms:
 | `LOCATION_UNAVAILABLE` | Android, iOS | `requestMyLocationLatLng` has no location yet. |
 | `TRACKING_NOT_ACTIVE` | Android, iOS | `setTrackingCameraOptions` while `myLocationTrackingMode` is `none`. |
 | `FEATURE_STATE_NOT_APPLIED` | Android, iOS | MapLibre rejected the feature state. |
+| `IMAGE_ADD_FAILED` | Android, iOS | MapLibre rejected the image in `addImage`. |
 | `UNSUPPORTED_LAYER_TYPE` | Android, iOS | `setLayerProperties` on a layer type the plugin cannot change. |
 | `MAP_NOT_READY` | Android | The map view is being rebuilt after the activity was recreated. The call changed nothing. |
 | `LOCATION_DISABLED`, `LOCATION_ENGINE_FAILURE` | Android | The device location is off, or failed to answer. |
