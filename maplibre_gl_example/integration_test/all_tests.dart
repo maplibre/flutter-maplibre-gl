@@ -39,7 +39,6 @@ import 'polygon_hole_test.dart' as polygon_hole;
 import 'style_image_retention_test.dart' as style_image_retention;
 import 'style_layers_test.dart' as style_layers;
 import 'style_misc_test.dart' as style_misc;
-import 'tmp_texture_diag_test.dart' as tmp_texture_diag;
 import 'web_feature_state_test.dart' as web_feature_state;
 
 void main() {
@@ -52,7 +51,6 @@ void main() {
   add_image_size.main();
   android_feature_drag.main();
   android_tap_timing.main();
-  tmp_texture_diag.main();
   android_texture_view.main();
   annotations.main();
   attribution.main();
