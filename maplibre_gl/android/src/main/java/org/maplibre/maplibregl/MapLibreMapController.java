@@ -355,6 +355,7 @@ final class MapLibreMapController
     this.styleStringInitial = styleStringInitial;
     this.mapViewContainer = new FrameLayout(applicationContext);
     this.mapView = new MapView(context, options);
+    TextureViewRedraw.install(mapView.getRenderView());
     this.interactiveFeatureLayerIds = new HashSet<>();
     this.addedFeaturesByLayer = new HashMap<String, Object>();
     this.density = context.getResources().getDisplayMetrics().density;
@@ -552,6 +553,7 @@ final class MapLibreMapController
 
     mapViewContainer.removeAllViews();
     mapView = new MapView(mapContext, mapLibreMapOptions);
+    TextureViewRedraw.install(mapView.getRenderView());
     if (dragEnabled) {
       androidGesturesManager = createDragGesturesManager(mapView.getContext());
     }

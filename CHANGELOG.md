@@ -3,6 +3,11 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## Unreleased
+
+### Fixed
+* **Android**: with `AndroidMapSurface.textureView` or `translucentTextureView`, the last change to the map, such as a new icon image, shows at once instead of waiting for the next map movement.
+
 ## [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.1...v0.28.2)
 
 ### Fixed
