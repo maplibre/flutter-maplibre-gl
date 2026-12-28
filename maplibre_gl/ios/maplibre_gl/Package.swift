@@ -12,9 +12,9 @@ let package = Package(
         .library(name: "maplibre-gl", targets: ["maplibre_gl"])
     ],
     dependencies: [
-        // When updating the dependency version,
-        // make sure to also update the version in maplibre_gl.podspec.
-        .package(url: "https://github.com/maplibre/maplibre-gl-native-distribution.git", exact: "7.0.0"),
+        // maplibre_gl.podspec stays on 7.0.0, the last version on CocoaPods, so the Swift code
+        // must build with both versions.
+        .package(url: "https://github.com/maplibre/maplibre-gl-native-distribution.git", exact: "7.1.0"),
     ],
     targets: [
         .target(

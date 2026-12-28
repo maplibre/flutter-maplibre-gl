@@ -41,7 +41,7 @@ API; it does not directly inspect Native's image store or removal callback.
 
 ## Why this reaches native cleanup
 
-The plugin currently pins Android Native `13.7.1` and iOS Native `7.0.0`. Native's
+This was checked on Android Native `13.7.1` and iOS Native `7.0.0`. Native's
 on-demand image cache accounts for the decoded RGBA image, not the compressed PNG.
 Its default threshold is `100 * 8192` bytes (819,200 bytes). The test's one
 512 by 512 image occupies 1,048,576 decoded bytes, exceeding that threshold.
