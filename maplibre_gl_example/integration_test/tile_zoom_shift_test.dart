@@ -5,10 +5,12 @@
 // loads cannot be read from a test, but a filter with `["zoom"]` sees the zoom
 // of the tile it runs in. So these tests keep the map at zoom 4 and draw one
 // circle for each tile zoom a shift can lead to, each only in the tiles of
-// its zoom: the circle that shows names the zoom of the loaded tiles. One
-// more circle, in a layer with a minzoom of 6, never shows: the zoom range of
-// a layer follows the camera, whatever the tiles. Web ignores the option, so
-// there the map always loads the tiles of zoom 4.
+// its zoom: the circle that shows names the zoom of the loaded tiles. Three
+// more circles check the zoom range of a layer, which holds for the camera and
+// for the tiles: the one with a minzoom of 6 never shows, the one with a
+// minzoom of 4 hides in lower tiles, and the one with a maxzoom of 5 hides in
+// higher tiles. Web ignores the option, so there the map always loads the
+// tiles of zoom 4.
 import 'dart:math' show Point;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -21,6 +23,8 @@ import 'support/map_harness.dart';
 
 const _sourceId = 'shift-points';
 const _minzoom6LayerId = 'shift-minzoom-6';
+const _minzoom4LayerId = 'shift-minzoom-4';
+const _maxzoom5LayerId = 'shift-maxzoom-5';
 const _point = LatLng(0, 1);
 const _cameraZoom = 4;
 final _camera = CameraPosition(target: _point, zoom: _cameraZoom.toDouble());
@@ -101,8 +105,8 @@ MapLibreMap _map(
 );
 
 /// Adds a GeoJSON source with one point and the circle layers that draw it:
-/// one for each of [_tileZooms], only in the tiles of that zoom, and one only
-/// while the camera is at zoom 6 or higher.
+/// one for each of [_tileZooms], only in the tiles of that zoom, and three with
+/// a zoom range of their own.
 Future<void> _addCircles(
   WidgetTester tester,
   MapLibreMapController controller,
@@ -128,21 +132,28 @@ Future<void> _addCircles(
       'addCircleLayer for the tiles of zoom $zoom',
     );
   }
-  await pumpUntil(
-    tester,
-    controller.addCircleLayer(
-      _sourceId,
-      _minzoom6LayerId,
-      const CircleLayerProperties(circleRadius: 10),
-      minzoom: 6,
-    ),
-    'addCircleLayer with a minzoom of 6',
-  );
+  for (final (layerId, minzoom, maxzoom) in [
+    (_minzoom6LayerId, 6.0, null),
+    (_minzoom4LayerId, 4.0, null),
+    (_maxzoom5LayerId, null, 5.0),
+  ]) {
+    await pumpUntil(
+      tester,
+      controller.addCircleLayer(
+        _sourceId,
+        layerId,
+        const CircleLayerProperties(circleRadius: 10),
+        minzoom: minzoom,
+        maxzoom: maxzoom,
+      ),
+      'addCircleLayer $layerId',
+    );
+  }
 }
 
 /// Waits until the map draws the circle of the tiles of zoom [expected] and
-/// none of the other tile zooms. The circle of the layer with a minzoom of 6
-/// must stay hidden.
+/// none of the other tile zooms. The layers with a zoom range must show only
+/// when both the camera and the tiles are inside it.
 Future<void> _waitForTileZoom(
   WidgetTester tester,
   MapLibreMapController controller,
@@ -170,12 +181,18 @@ Future<void> _waitForTileZoom(
     (drawnZooms) => drawnZooms.length == 1 && drawnZooms.single == expected,
     'tiles of zoom $expected loaded',
   );
-  final minzoom6Drawn = await pumpUntil(
-    tester,
-    drawn(_minzoom6LayerId),
-    'queryRenderedFeatures',
-  );
-  expect(minzoom6Drawn, isFalse, reason: 'the camera is at zoom 4');
+  for (final (layerId, shows) in [
+    (_minzoom6LayerId, false),
+    (_minzoom4LayerId, expected >= 4),
+    (_maxzoom5LayerId, expected < 5),
+  ]) {
+    final isDrawn = await pumpUntil(
+      tester,
+      drawn(layerId),
+      'queryRenderedFeatures',
+    );
+    expect(isDrawn, shows, reason: '$layerId, tiles of zoom $expected');
+  }
 }
 
 /// Rebuilds the map with [map], in the same tree [pumpMap] built, and waits
