@@ -393,10 +393,12 @@ jobs:
         # device_location_test.dart needs a location and the permission to read
         # it. flutter test installs the app again, which clears the permission,
         # so the loop grants it as soon as the app is there, before a map asks.
+        # It also sets the location each time: the simulator forgets it when
+        # its location service restarts. The step runs with `bash -e`, where
+        # one failed simctl call would end the loop without `|| true`.
         run: |
           udid=${{ steps.simulator.outputs.udid }}
-          xcrun simctl location "$udid" set 41.9028,12.4964
-          (while true; do xcrun simctl privacy "$udid" grant location org.maplibre.example; sleep 0.5; done) > /dev/null 2>&1 &
+          (while true; do xcrun simctl location "$udid" set 41.9028,12.4964 || true; xcrun simctl privacy "$udid" grant location org.maplibre.example || true; sleep 0.5; done) > /dev/null 2>&1 &
           flutter test --reporter expanded integration_test/all_tests.dart -d "$udid" --dart-define=FFI=${{ matrix.backend == 'ffi' }} --dart-define=DEVICE_LOCATION=41.9028,12.4964
 
   # On main, build web in release mode and upload it so the docs deploy can
