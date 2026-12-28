@@ -57,6 +57,9 @@ const _layoutProperties = {
   "line-sort-key",
   "fill-sort-key",
   "fill-extrusion-rounded-corner-distance",
+  "fill-extrusion-roof-shape",
+  "fill-extrusion-roof-direction",
+  "heatmap-geometry-mode",
 };
 
 bool isLayoutProperty(String property) {
