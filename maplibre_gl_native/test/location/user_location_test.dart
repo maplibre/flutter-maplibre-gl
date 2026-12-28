@@ -14,6 +14,7 @@ void main() {
   late int dismissed;
   late Duration now;
   late FakeBackend backend;
+  late DeviceLocation device;
   late UserLocationState state;
 
   setUp(() {
@@ -24,7 +25,7 @@ void main() {
     dismissed = 0;
     now = Duration.zero;
     backend = FakeBackend();
-    final device = DeviceLocation(backend);
+    device = DeviceLocation(backend);
     state = UserLocationState(
       onLocation: (location) => reported.add(location.position),
       onTrackingChanged: modes.add,
@@ -35,7 +36,7 @@ void main() {
       },
       clock: () => now,
       device: () => device,
-    );
+    )..start();
   });
 
   tearDown(() => state.dispose());
@@ -220,6 +221,30 @@ void main() {
       expect(state.shown?.position, const LatLng(1, 9));
       state.applyOptions({'myLocationEnabled': false});
       expect(backend.calls.last, 'stop');
+    });
+
+    test('waits for the controller, which gets the last location', () {
+      // Another map already receives the location of a device that stands
+      // still, so the new map only gets the last one, as it subscribes.
+      device.subscribe(request: const LocationRequest(), onLocation: (_) {});
+      backend.onLocation!(fix(1));
+
+      final early = <LatLng>[];
+      final map = UserLocationState(
+        onLocation: (location) => early.add(location.position),
+        onTrackingChanged: (_) {},
+        onTrackingDismissed: () {},
+        follow: (_, _, _) {},
+        device: () => device,
+      );
+      addTearDown(map.dispose);
+      map.applyOptions({
+        'myLocationEnabled': true,
+        'myLocationTrackingMode': MyLocationTrackingMode.tracking.index,
+      });
+      expect(early, isEmpty);
+      map.start();
+      expect(early, [const LatLng(1, 9)]);
     });
 
     test('takes the settings of LocationEnginePlatforms', () {

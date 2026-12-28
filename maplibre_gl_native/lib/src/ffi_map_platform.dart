@@ -103,6 +103,7 @@ class FfiMapPlatform extends MapLibrePlatform
     // maplibre_gl's controller listens from here on, so the events kept since
     // the map was created, a style loaded from the cache included, reach it.
     renderer.start();
+    if (!_disposed) userLocation.start();
   }
 
   @override

@@ -114,6 +114,7 @@ final class UserLocationState extends ChangeNotifier {
   var _manualSource = false;
   var _request = const LocationRequest();
   var _paused = false;
+  var _started = false;
 
   /// The map's subscription to the device location, while it is on with the
   /// platform source.
@@ -203,8 +204,16 @@ final class UserLocationState extends ChangeNotifier {
     }
   }
 
+  /// Lets the device location in, once the map's controller listens. A
+  /// location that came earlier would be reported to nobody, and a device
+  /// that stands still may not send another.
+  void start() {
+    _started = true;
+    _subscribe();
+  }
+
   /// Whether the map takes its locations from the device now.
-  bool get _fromDevice => _enabled && !_manualSource;
+  bool get _fromDevice => _started && _enabled && !_manualSource;
 
   /// Whether a mode follows the compass, which then runs.
   bool get _compass =>
