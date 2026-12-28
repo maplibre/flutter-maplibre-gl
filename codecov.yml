@@ -2,3 +2,10 @@
 # coverage says nothing about the tests, and every regeneration moves it.
 ignore:
   - "**/*.g.dart"
+
+# The macOS integration tests run only when a change can affect them, so
+# their coverage carries over from the last run that uploaded it.
+flag_management:
+  individual_flags:
+    - name: integration
+      carryforward: true

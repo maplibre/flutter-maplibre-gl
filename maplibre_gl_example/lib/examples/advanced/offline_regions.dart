@@ -613,8 +613,7 @@ class _OfflineRegionsBodyState extends State<_OfflineRegionBody> {
     try {
       // Export into the temp dir under a friendly name; the returned path is
       // null when nothing has been downloaded yet.
-      final tmpDir = await getTemporaryDirectory();
-      final exportPath = '${tmpDir.path}/offline_regions_export.db';
+      final exportPath = await _exportPath();
       final exported = await exportOfflineDatabase(exportPath);
       if (exported == null) {
         if (!mounted) return;
@@ -652,10 +651,18 @@ class _OfflineRegionsBodyState extends State<_OfflineRegionBody> {
   // "save as" dialog (e.g. the Downloads folder on Android). Unlike sharing,
   // this leaves the file in a spot the user can browse to and later re-select
   // with "Merge regions from file". Android/iOS only.
+  /// Where the export goes. The temporary directory of a sandboxed macOS
+  /// app does not exist until something creates it.
+  Future<String> _exportPath() async {
+    final directory = await (await getTemporaryDirectory()).create(
+      recursive: true,
+    );
+    return '${directory.path}/offline_regions_export.db';
+  }
+
   Future<void> _handleSaveDatabase() async {
     try {
-      final tmpDir = await getTemporaryDirectory();
-      final exportPath = '${tmpDir.path}/offline_regions_export.db';
+      final exportPath = await _exportPath();
       final exported = await exportOfflineDatabase(exportPath);
       if (exported == null) {
         if (!mounted) return;

@@ -3,6 +3,7 @@
 // that use it skip it on web.
 
 /// Writes [contents] to a new file in a new temporary directory whose name
-/// holds a space, and returns the path of the file.
-Future<String> writeFileInDirectoryWithSpace(String contents) =>
-    throw UnsupportedError('writeFileInDirectoryWithSpace needs dart:io.');
+/// holds a space, and returns the `file://` url of the file with the space
+/// as it is.
+Future<String> writeFileUrlWithSpace(String contents) =>
+    throw UnsupportedError('writeFileUrlWithSpace needs dart:io.');

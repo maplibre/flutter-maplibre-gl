@@ -960,7 +960,7 @@ class MapLibreMapController extends MapLibrePlatform
     // per-URL headers.
     throw UnsupportedError(
       'setCustomHeaders is not available on web. Custom headers are supported '
-      'on Android and iOS.',
+      'on Android, iOS and desktop.',
     );
   }
 
@@ -968,7 +968,7 @@ class MapLibreMapController extends MapLibrePlatform
   Future<Map<String, String>> getCustomHeaders() async {
     throw UnsupportedError(
       'getCustomHeaders is not available on web. Custom headers are supported '
-      'on Android and iOS.',
+      'on Android, iOS and desktop.',
     );
   }
 

@@ -83,3 +83,4 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: maplibre_gl_platform_interface/coverage/lcov.info,maplibre_gl/coverage/lcov.info
+          flags: unit

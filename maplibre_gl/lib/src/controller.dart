@@ -1514,7 +1514,7 @@ class MapLibreMapController extends ChangeNotifier {
   /// await controller.setCustomHeaders({}, []);
   /// ```
   ///
-  /// Android and iOS only; throws an [UnsupportedError] on web.
+  /// Not available on web, where it throws an [UnsupportedError].
   Future<void> setCustomHeaders(
     Map<String, String> headers,
     List<String> filter,
@@ -1527,7 +1527,7 @@ class MapLibreMapController extends ChangeNotifier {
   /// Returns the headers previously set via [setCustomHeaders]. Does not
   /// include headers set via the global [setHttpHeaders] function.
   ///
-  /// Android and iOS only; throws an [UnsupportedError] on web.
+  /// Not available on web, where it throws an [UnsupportedError].
   Future<Map<String, String>> getCustomHeaders() async {
     return _maplibrePlatform.getCustomHeaders();
   }
