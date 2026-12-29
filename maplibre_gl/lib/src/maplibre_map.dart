@@ -273,31 +273,14 @@ class MapLibreMap extends StatefulWidget {
   /// How many zoom levels above its own zoom the map loads its tiles.
   /// Defaults to 0.
   ///
-  /// Vector tiles often hold small features, such as paths or house numbers,
-  /// only from a certain zoom on, and a style cannot show a feature its tile
-  /// does not hold. With a shift of 2, a map at zoom 12 loads the tiles of
-  /// zoom 14, so those features can show two zoom levels earlier.
+  /// With a shift of 2, a map at zoom 12 loads the tiles of zoom 14, so
+  /// features that only those tiles hold show earlier. Each step up loads
+  /// about 4 times as many tiles; a negative shift loads fewer, coarser ones.
   ///
-  /// The shift applies to every tile source of the map, raster sources too.
-  /// The shifted zoom stays inside [minMaxZoomPreference], and a source loads
-  /// no tiles above its `maxzoom`.
+  /// The shift also affects layer zoom ranges, filters and clusters: see the
+  /// [performance guide](https://maplibre.org/flutter-maplibre-gl/advanced/performance/#tile-zoom-shift-android-ios).
   ///
-  /// Each step up loads about 4 times as many tiles, so a positive shift
-  /// costs network, memory and rendering time. A negative shift loads fewer
-  /// and coarser tiles.
-  ///
-  /// The shift also changes how the style is drawn. A layer with vector or
-  /// GeoJSON data shows only while both the camera zoom and the shifted zoom
-  /// are inside its `minzoom` and `maxzoom`: with a shift of 2, a layer with a
-  /// `maxzoom` of 14 disappears at zoom 12. `["zoom"]` in a filter is the
-  /// shifted zoom, also above the `maxzoom` of the source. The clusters of a
-  /// GeoJSON source are those of the shifted zoom too.
-  ///
-  /// [MapLibreMapController.takeSnapshot] draws its image with a renderer of
-  /// its own, which has no shift.
-  ///
-  /// This is the `tileLodZoomShift` of MapLibre Native. Android and iOS only:
-  /// MapLibre GL JS has no such setting, so web ignores it.
+  /// Android and iOS only: web ignores it.
   final double tileZoomShift;
 
   /// Geographical bounding box for the camera target.
