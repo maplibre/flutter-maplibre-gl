@@ -157,6 +157,40 @@ For a local run, `flutter run --enable-hcpp` does the same thing. The flag is no
 accepted by `flutter build`, which is what the manifest entry is for. It is still
 experimental, so test it on the Android versions you support before shipping it.
 
+## Tile zoom shift (Android, iOS)
+
+A map loads the tiles of its own zoom. `tileZoomShift` moves that zoom up or down, for each map:
+
+```dart
+MapLibreMap(
+  tileZoomShift: 2, // at zoom 12, the map loads the tiles of zoom 14
+)
+```
+
+| Shift | What it does | What it costs |
+|---|---|---|
+| Positive | Features that the tiles hold only from a higher zoom show earlier. Many vector tile sets hold paths, tracks or house numbers only in their last zoom levels, and a style cannot draw a feature that its tile does not hold. | Each step loads about 4 times as many tiles: more network, memory and drawing time. |
+| `0` (default) | The map loads the tiles of its own zoom. | None. |
+| Negative | The map loads and draws fewer tiles, for slow devices or connections. | Coarser shapes, and features show later. |
+
+The shift applies to every tile source of the map, raster sources too. Two limits apply to it:
+
+- The shifted zoom stays inside the `minMaxZoomPreference` of the map.
+- A source loads no tiles above its `maxzoom`. So a positive shift brings no more detail at the zooms where the map already shows the most detailed tiles of the source.
+
+The shift also changes how the style is drawn, so check your style with it:
+
+- A layer with vector or GeoJSON data shows only while both the camera zoom and the shifted zoom are inside its `minzoom` and `maxzoom`. With a shift of 2, a layer with a `maxzoom` of 14 disappears at zoom 12. With a shift of -2, a layer with a `minzoom` of 12 shows only from zoom 14.
+- `["zoom"]` in a filter is the shifted zoom, also above the `maxzoom` of the source. The same goes for most layout properties, and for paint properties that use both the zoom and feature data.
+- [Clusters](../layers/cluster.md) are those of the shifted zoom: with a shift of 2, they split two zoom levels earlier. On Android and iOS, subtract the shift from the result of `getClusterExpansionZoom` before you move the camera to it.
+- A positive shift brings in the labels and symbols of the higher zoom. Give a layer that gets too dense a `minzoom`.
+
+The option can change while the map is on screen. The map then loads the tiles of the new zoom.
+
+[`takeSnapshot`](snapshot.md) draws its image with a renderer of its own, which has no shift. So a snapshot of a shifted map shows the tiles of the camera zoom.
+
+MapLibre GL JS has no such setting, so web ignores the option.
+
 ## Keep large data updates off the UI thread
 
 Handing a large GeoJSON payload to the map costs an encode to JSON before it can cross to the native side. On Android and iOS the plugin does that encode on a background isolate when that blocks the UI less, so a line with tens of thousands of points no longer freezes the UI for the whole encode. This is automatic; see [Working with GeoJSON](../concepts/geojson.md#large-payloads) for what it does and does not buy you.
@@ -175,4 +209,5 @@ The [annotation API](../concepts/annotations-vs-layers.md) is convenient but kee
 | `controller.pauseMap()` / `resumeMap()` | stop and restart rendering for an off-screen map |
 | `maplibre_gl.renderer` | Android rendering backend, set in `gradle.properties`, see [Rendering backend (Android)](#rendering-backend-android) |
 | `MapLibreMap(androidView: ...)` | how the Android map is drawn, see [Platform view mode (Android)](#platform-view-mode-android) |
+| `MapLibreMap(tileZoomShift: ...)` | load the tiles of a higher or lower zoom, see [Tile zoom shift (Android, iOS)](#tile-zoom-shift-android-ios) |
 | `controller.setFeatureState()` | restyle single features without touching source data |

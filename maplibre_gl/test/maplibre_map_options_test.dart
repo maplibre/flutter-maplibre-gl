@@ -182,6 +182,34 @@ void main() {
     });
   });
 
+  group('tileZoomShift', () {
+    test('is sent as 0, the MapLibre default, unless set', () {
+      final options = MapLibreMapOptions.fromWidget(MapLibreMap());
+      expect(options.toMap()['tileZoomShift'], 0);
+    });
+
+    test('is sent when set, and only as an update when it changed', () {
+      final unshifted = MapLibreMapOptions.fromWidget(MapLibreMap());
+      final shifted = MapLibreMapOptions.fromWidget(
+        MapLibreMap(tileZoomShift: 2),
+      );
+
+      expect(shifted.toMap()['tileZoomShift'], 2);
+      expect(unshifted.updatesMap(shifted), {'tileZoomShift': 2});
+      expect(shifted.updatesMap(shifted), isEmpty);
+    });
+
+    test('must be a finite number', () {
+      for (final shift in [
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
+        expect(() => MapLibreMap(tileZoomShift: shift), throwsAssertionError);
+      }
+    });
+  });
+
   group('attributionEnabled', () {
     test('is sent on unless set', () {
       final options = MapLibreMapOptions.fromWidget(MapLibreMap());

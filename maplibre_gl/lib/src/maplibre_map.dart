@@ -98,6 +98,7 @@ class MapLibreMap extends StatefulWidget {
     this.panInertia = PanInertia.normal,
     this.featureTapsTriggersMapClick = false,
     this.symbolPlacementTransitionsEnabled = true,
+    this.tileZoomShift = 0,
     this.trackCameraPosition = false,
     this.myLocationEnabled = false,
     this.myLocationTrackingMode = MyLocationTrackingMode.none,
@@ -151,7 +152,12 @@ class MapLibreMap extends StatefulWidget {
          "$myLocationRenderMode requires [myLocationEnabled] set to true.",
        ),
        assert(annotationOrder.length <= 4),
-       assert(annotationConsumeTapEvents.length > 0);
+       assert(annotationConsumeTapEvents.length > 0),
+       assert(
+         tileZoomShift > double.negativeInfinity &&
+             tileZoomShift < double.infinity,
+         'tileZoomShift must be a finite number',
+       );
 
   /// The properties for the platform-specific location engine.
   /// Only has an impact if [myLocationEnabled] is set to true.
@@ -263,6 +269,19 @@ class MapLibreMap extends StatefulWidget {
   /// is kept across style changes. On web it sets the map's symbol fade
   /// duration to 0 while off.
   final bool symbolPlacementTransitionsEnabled;
+
+  /// How many zoom levels above its own zoom the map loads its tiles.
+  /// Defaults to 0.
+  ///
+  /// With a shift of 2, a map at zoom 12 loads the tiles of zoom 14, so
+  /// features that only those tiles hold show earlier. Each step up loads
+  /// about 4 times as many tiles; a negative shift loads fewer, coarser ones.
+  ///
+  /// The shift also affects layer zoom ranges, filters and clusters: see the
+  /// [performance guide](https://maplibre.org/flutter-maplibre-gl/advanced/performance/#tile-zoom-shift-android-ios).
+  ///
+  /// Android and iOS only: web ignores it.
+  final double tileZoomShift;
 
   /// Geographical bounding box for the camera target.
   ///
@@ -765,6 +784,7 @@ class MapLibreMapOptions {
     this.translucentTextureSurface,
     this.featureTapsTriggersMapClick,
     this.symbolPlacementTransitionsEnabled,
+    this.tileZoomShift,
   });
 
   MapLibreMapOptions.fromWidget(MapLibreMap map)
@@ -807,6 +827,7 @@ class MapLibreMapOptions {
         featureTapsTriggersMapClick: map.featureTapsTriggersMapClick,
         symbolPlacementTransitionsEnabled:
             map.symbolPlacementTransitionsEnabled,
+        tileZoomShift: map.tileZoomShift,
       );
 
   final bool? compassEnabled;
@@ -875,6 +896,8 @@ class MapLibreMapOptions {
   final bool? featureTapsTriggersMapClick;
 
   final bool? symbolPlacementTransitionsEnabled;
+
+  final double? tileZoomShift;
 
   final _gestureGroup = {
     'rotateGesturesEnabled',
@@ -949,6 +972,7 @@ class MapLibreMapOptions {
       'symbolPlacementTransitionsEnabled',
       symbolPlacementTransitionsEnabled,
     );
+    addIfNonNull('tileZoomShift', tileZoomShift);
     return optionsMap;
   }
 

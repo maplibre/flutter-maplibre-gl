@@ -454,6 +454,7 @@ class PgMapOptions {
     this.translucentTextureSurface,
     this.featureTapsTriggersMapClick,
     this.symbolPlacementTransitionsEnabled,
+    this.tileZoomShift,
   });
 
   bool? compassEnabled;
@@ -506,6 +507,9 @@ class PgMapOptions {
   bool? translucentTextureSurface;
   bool? featureTapsTriggersMapClick;
   bool? symbolPlacementTransitionsEnabled;
+
+  /// How many zoom levels above its own zoom the map loads its tiles.
+  double? tileZoomShift;
 }
 
 /// What Dart hands the platform view of a map when it creates it, encoded
