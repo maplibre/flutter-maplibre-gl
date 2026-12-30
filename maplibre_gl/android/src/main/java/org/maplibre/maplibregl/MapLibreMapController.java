@@ -639,6 +639,12 @@ final class MapLibreMapController
     mapView.addOnCanRemoveUnusedStyleImageListener(dartStyleImages::canRemoveUnused);
     mapView.addOnStyleImageMissingListener(
         (id) -> {
+          // Null while a style loads. The image was missing in the style being replaced; the new
+          // one asks for its own.
+          final Style currentStyle = mapLibreMap.getStyle();
+          if (currentStyle == null) {
+            return;
+          }
           DisplayMetrics displayMetrics = context.getResources().getDisplayMetrics();
           final Bitmap bitmap =
               AssetIcons.load(
@@ -646,7 +652,7 @@ final class MapLibreMapController
                   MapLibreMapsPlugin.flutterAssets.getAssetFilePathByName(id),
                   displayMetrics.density);
           if (bitmap != null) {
-            mapLibreMap.getStyle().addImage(id, bitmap);
+            currentStyle.addImage(id, bitmap);
           }
         });
 

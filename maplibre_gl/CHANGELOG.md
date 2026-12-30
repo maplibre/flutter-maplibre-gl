@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Fixed
+* **Android**: switching the style while its images still load no longer crashes the app with a `NullPointerException`.
+
 ## [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.1...v0.28.2)
 
 ### Fixed
