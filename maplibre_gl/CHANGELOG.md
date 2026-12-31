@@ -1,3 +1,8 @@
+## Unreleased
+
+### Fixed
+* **iOS**: camera and projection calls made just after the map gets its size, such as `moveCamera` with `newLatLngBounds` in `onStyleLoadedCallback`, use that size. Before, the zoom sometimes stayed as it was while the call completed with `true`.
+
 ## [0.28.2](https://github.com/maplibre/flutter-maplibre-gl/compare/v0.28.1...v0.28.2)
 
 ### Fixed
