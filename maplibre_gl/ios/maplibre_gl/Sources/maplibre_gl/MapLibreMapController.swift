@@ -421,6 +421,12 @@ class MapLibreMapController: NSObject, FlutterPlatformView, MLNMapViewDelegate, 
         result: @escaping FlutterResult,
         _ call: @escaping (MapLibreMapController) -> Void
     ) {
+        if kind != .plain, !mapView.frame.size.equalTo(.zero) {
+            // MLNMapView hands its size to the map in its layout pass, which can
+            // come after this call. Until then the map fits bounds and projects
+            // points with its old size.
+            mapView.layoutIfNeeded()
+        }
         if kind == .movesCamera || (kind == .readsCamera && pendingInitialCamera != nil) {
             if mapView.frame.size.equalTo(.zero) {
                 callsWaitingForSize.append((call: call, result: result))

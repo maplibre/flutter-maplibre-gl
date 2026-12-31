@@ -22,6 +22,7 @@
 // Run on web (chromedriver on :4444):
 //   flutter drive --driver=test_driver/integration_test.dart \
 //     --target=integration_test/camera_test.dart -d chrome
+import 'dart:async' show Completer, Timer;
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 import 'dart:typed_data' show Uint8List;
@@ -30,7 +31,16 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart'
-    show EdgeInsets, Size, SizedBox, ValueNotifier;
+    show
+        Column,
+        Directionality,
+        EdgeInsets,
+        Size,
+        SizedBox,
+        TextDirection,
+        ValueListenableBuilder,
+        ValueNotifier,
+        WidgetsBinding;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -1815,6 +1825,101 @@ void main() {
         'moveCamera on a disposed map without a size',
         code: 'MAP_DISPOSED',
       );
+    }, skip: skip);
+
+    // MapLibre takes the size of the view over in its layout pass. When other
+    // views change in the same run loop cycle, for example because another map
+    // is created, the view has its new frame some time before that pass. A call
+    // in between used the old size: a point was projected to the wrong place,
+    // and a fit left the zoom as it was and still answered true.
+    testWidgets('uses the new frame before the layout pass that follows it', (
+      tester,
+    ) async {
+      final isShown = ValueNotifier(false);
+      addTearDown(isShown.dispose);
+      final controllerCompleter = Completer<MapLibreMapController>();
+      final styleLoaded = Completer<void>();
+      final map = MapLibreMap(
+        styleString: offlineStyle,
+        initialCameraPosition: const CameraPosition(
+          target: LatLng(0, 0),
+          zoom: 12,
+        ),
+        onMapCreated: controllerCompleter.complete,
+        onStyleLoadedCallback: styleLoaded.complete,
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: isShown,
+            builder: (context, isShown, _) => Column(
+              children: [
+                SizedBox.square(dimension: isShown ? _mapSize : 0, child: map),
+                if (isShown)
+                  SizedBox.square(
+                    dimension: 100,
+                    child: MapLibreMap(
+                      styleString: offlineStyle,
+                      initialCameraPosition: const CameraPosition(
+                        target: LatLng(0, 0),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final controller = await pumpUntil(
+        tester,
+        controllerCompleter.future,
+        'onMapCreated',
+      );
+      await pumpUntil(tester, styleLoaded.future, 'onStyleLoaded');
+
+      // While the main thread is blocked, the creation of the second map, the
+      // new frame of the first map and the calls queue up. They then run in one
+      // cycle, in this order.
+      final projected = Completer<Point<num>>();
+      final moved = Completer<bool?>();
+      isShown.value = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final blocked = Stopwatch()..start();
+        while (blocked.elapsedMilliseconds < 100) {}
+        Timer.run(() {
+          projected.complete(controller.toScreenLocation(const LatLng(0, 0)));
+          moved.complete(
+            controller.moveCamera(
+              CameraUpdate.newLatLngBounds(
+                LatLngBounds(
+                  southwest: const LatLng(-10, -10),
+                  northeast: const LatLng(10, 10),
+                ),
+                left: 40,
+                top: 40,
+                right: 40,
+                bottom: 40,
+              ),
+            ),
+          );
+        });
+      });
+      final center = await pumpUntil(
+        tester,
+        projected.future,
+        'toScreenLocation',
+      );
+      await pumpUntil(tester, moved.future, 'moveCamera newLatLngBounds');
+
+      // In Web Mercator the bounds are a little higher than wide, so their
+      // height decides the zoom.
+      final camera = await _queryCamera(tester, controller);
+      final northY = log(tan(pi / 4 + 10 * pi / 360)) / (2 * pi);
+      final fitted = log((_mapSize - 80) / _worldSize(0) / (2 * northY)) / ln2;
+      expect(camera.zoom, closeTo(fitted, 0.05));
+      expect(center.x, closeTo(_mapSize / 2, 1));
+      expect(center.y, closeTo(_mapSize / 2, 1));
     }, skip: skip);
   });
 }
